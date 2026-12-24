@@ -1,0 +1,34 @@
+[package]
+name = "crysirror-naughty-dog"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Naughty Dog native resource semantics for CrySirror"
+
+[features]
+runtime = ["dep:crysirror-runtime"]
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+glam.workspace = true
+serde_json.workspace = true
+crysirror-asset.workspace = true
+crysirror-scene.workspace = true
+crysirror-shaders.workspace = true
+crysirror-formats-arc.workspace = true
+crysirror-runtime = { workspace = true, optional = true }
+
+crysirror-core.workspace = true
+crysirror-audio.workspace = true
+crysirror-resource.workspace = true
+crysirror-image.workspace = true
+crysirror-physics.workspace = true
+crysirror-vfx.workspace = true
+
+naga = { version = "=30.0.1", features = ["wgsl-in"] }
+
+[dev-dependencies]
+crysirror-capfs.workspace = true

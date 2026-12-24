@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: MPL-2.0
+//! `CommandBuffer`: a native command list. Every body-less member records
+//! its name and arguments (object arguments rooted); members that return a
+//! value give Unity's result for a recorded command (true for validation,
+//! a fence handle, 0 bytes). Executing a buffer applies the commands that
+//! change engine state: global shader properties, keywords and blits.
+//! Draw, compute and readback commands need a GPU pipeline and are skipped
+//! on execution.
+use super::on;
+use crate::native::{Engine, R, Shared, host, math::f32_arg};
+use crysirror_dotnet::clr::{Runtime, Value, heap::RootedObject, metadata::TypeSig};
+use std::collections::HashMap;
+
+mod fences;
+const CB: &str = "UnityEngine.Rendering.CommandBuffer";
+
+#[derive(Clone)]
+pub(crate) struct Command {
+    pub name: String,
+    pub args: Vec<Value>,
+    _roots: Vec<RootedObject>,
+}
+
+#[derive(Default)]
+pub(crate) struct Buffers {
+    fences: fences::Fences,
+    lists: HashMap<isize, (String, Vec<Command>)>,
+    next: isize,
+    // 2017 SRP sky events retain the native list independently of its
+    // managed wrapper; duplicate event links are distinct retained entries.
+    sky_2017: HashMap<(i32, i32), Vec<isize>>,
+    owner_count_2017: HashMap<isize, usize>,
+}
+
+impl Engine {
+    fn buffers(&self) -> R<std::sync::MutexGuard<'_, Buffers>> {
+        self.command_buffers.try_lock().map_err(|_| host("reentrant command buffer lock"))
+    }
+}
+
+fn ptr(vm: &mut Runtime, this: &Value) -> R<isize> {
+    match vm.get_field(this.as_object()?, "m_Ptr")? {
+        Value::NativeInt(p) => Ok(p),
+        _ => Err(host("CommandBuffer without native pointer")),
+    }
+}
+
+fn new_list(e: &Engine) -> R<isize> {
+    let mut b = e.buffers()?;
+    b.next += 1;
+    let p = 0x6000_0000 + b.next;
+    b.lists.insert(p, (String::new(), Vec::new()));
+    if e.unity_version == "2017.4.24f1" {
+        b.owner_count_2017.insert(p,1);
+    }
+    Ok(p)
+}
+
+fn record(e: &Engine, vm: &mut Runtime, buffer: &Value, name: &str, args: &[Value]) -> R<()> {
+    let p = ptr(vm, buffer)?;
+    let mut roots = Vec::new();
+    let mut values = Vec::with_capacity(args.len());
+    for a in args {
+        let v = crate::native::math::deref(vm, a)?;
+        if let Value::Object(o) = &v {
+            roots.push(vm.root(*o)?);
+        }
+        values.push(v);
+    }
+    if let Some((_, list)) = e.buffers()?.lists.get_mut(&p) {
+        list.push(Command { name: name.to_owned(), args: values, _roots: roots });
+    }
+    Ok(())
+}
+
+/// Texture instance id named by a RenderTargetIdentifier argument.
+fn target_texture(vm: &mut Runtime, v: &Value) -> R<Option<i32>> {
+    let Value::Struct(s) = v else { return Ok(None) };
+    for (f, value) in s.fields.iter() {
+        if vm.assembly(f.assembly)?.field(f.token)?.name == "m_InstanceID" {
+            return Ok(Some(value.as_i32()?).filter(|&id| id != 0));
+        }
+    }
+    Ok(None)
+}
+
+impl Buffers {
+    fn retire_2017(&mut self, p: isize) {
+        if self.owner_count_2017.get(&p).copied().unwrap_or(0) == 0
+            && !self.sky_2017.values().any(|v| v.contains(&p)) {
+            self.owner_count_2017.remove(&p);
+            self.lists.remove(&p);
+            self.fences.clear(p);
+        }
+    }
+}
+
+pub(crate) fn remove_sky_camera_2017(e: &Engine, camera: i32) -> R<()> {
+    if e.unity_version != "2017.4.24f1" {
+        return Ok(());
+    }
+    remove_sky_links_2017(e, camera, None, None)
+}
+
+fn remove_sky_links_2017(e: &Engine, camera: i32, event: Option<i32>, ptr: Option<isize>) -> R<()> {
+    let mut b = e.buffers()?;
+    let mut removed=Vec::new();
+    b.sky_2017.retain(|&(id, evt), entries| {
+        if id == camera && event.is_none_or(|x| x == evt) {
+            entries.retain(|&p| {
+                let remove=ptr.is_none_or(|x| x == p);
+                if remove {removed.push(p);}
+                !remove
+            });
+        }
+        !entries.is_empty()
+    });
+    for p in removed {b.retire_2017(p);}
+    Ok(())
+}
+
+pub(super) fn sky_event_2017(e: &Engine, id: i32, event: i32) -> R<Vec<Command>> {
+    let b = e.buffers()?;
+    let mut out = Vec::new();
+    for p in b.sky_2017.get(&(id,event)).into_iter().flatten() {
+        let list = &b.lists.get(p).ok_or_else(|| host("missing retained Unity 2017 sky command buffer"))?.1;
+        out.extend(list.iter().cloned());
+    }
+    Ok(out)
+}
+
+pub(super) fn install_sky_events_2017(vm: &mut Runtime, e: &Shared) {
+    if e.unity_version != "2017.4.24f1" {return;}
+    const CAMERA:&str="UnityEngine.Camera";
+    on(vm,e,CAMERA,&["AddCommandBuffer"],2,false,|e,vm,a|{
+        let id=e.world()?.id(&a[0])?;
+        let evt=a[1].as_i32()?;
+        if !matches!(evt,14|15) {
+            return super::instrument::add(e,vm,&a[0],&a[1],&a[2]);
+        }
+        let p=ptr(vm,&a[2])?;
+        let mut b=e.buffers()?;
+        if !b.lists.contains_key(&p) {return Err(crate::native::world::null_reference());}
+        b.sky_2017.entry((id,evt)).or_default().push(p);
+        Ok(None)
+    });
+    on(vm,e,CAMERA,&["RemoveCommandBuffer"],2,false,|e,vm,a|{
+        let id=e.world()?.id(&a[0])?;
+        let event=a[1].as_i32()?;
+        if !matches!(event,14|15) {
+            return super::instrument::remove(e,&a[0],Some(event),Some(&a[2]));
+        }
+        remove_sky_links_2017(e,id,Some(event),Some(ptr(vm,&a[2])?))?;
+        Ok(None)
+    });
+    on(vm,e,CAMERA,&["RemoveCommandBuffers"],1,false,|e,_,a|{
+        let id=e.world()?.id(&a[0])?;
+        let event=a[1].as_i32()?;
+        if !matches!(event,14|15) {return super::instrument::remove(e,&a[0],Some(event),None);}
+        remove_sky_links_2017(e,id,Some(event),None)?;
+        Ok(None)
+    });
+    on(vm,e,CAMERA,&["RemoveAllCommandBuffers"],0,false,|e,_,a|{
+        let id=e.world()?.id(&a[0])?;
+        remove_sky_camera_2017(e,id)?;
+        super::instrument::remove(e,&a[0],None,None)
+    });
+    on(vm,e,CAMERA,&["get_commandBufferCount"],0,false,|e,_,a|{
+        let id=e.world()?.id(&a[0])?;
+        let n:usize=e.buffers()?.sky_2017.iter().filter(|((c,_),_)|*c==id).map(|(_,v)|v.len()).sum();
+        let other=super::instrument::count(e,&a[0])?.unwrap_or(Value::I32(0)).as_i32()?;
+        Ok(Some(Value::I32(n as i32+other)))
+    });
+    on(vm,e,CAMERA,&["GetCommandBuffers"],1,false,|e,vm,a|{
+        let id=e.world()?.id(&a[0])?;
+        let evt=a[1].as_i32()?;
+        if !matches!(evt,14|15) {return super::instrument::get(e,vm,&a[0],evt);}
+        let ids=e.buffers()?.sky_2017.get(&(id,evt)).cloned().unwrap_or_default();
+        let ty=e.managed_type(vm,CB)?;
+        let mut result=Vec::with_capacity(ids.len());
+        for p in ids {
+            let o=vm.new_object(&ty)?;
+            vm.set_field(o,"m_Ptr",Value::NativeInt(p))?;
+            *e.buffers()?.owner_count_2017.entry(p).or_insert(1)+=1;
+            result.push(Value::Object(o));
+        }
+        Ok(Some(Value::Object(vm.new_array(ty,result)?)))
+    });
+}
+
+/// Apply the state-changing commands of a buffer.
+pub(crate) fn execute(e: &Engine, vm: &mut Runtime, buffer: &Value) -> R<()> {
+    let p = ptr(vm, buffer)?;
+    let commands = e.buffers()?.lists.get(&p).map(|(_, list)| list.clone()).unwrap_or_default();
+    execute_snapshot(e, vm, commands)
+}
+
+pub(super) fn snapshot(e: &Engine, vm: &mut Runtime, buffer: &Value) -> R<Vec<Command>> {
+    let id = ptr(vm, buffer)?;
+    e.buffers()?.lists.get(&id).map(|(_, list)| list.clone())
+        .ok_or_else(|| host("released SRP CommandBuffer"))
+}
+
+pub(super) fn execute_snapshot(e: &Engine, vm: &mut Runtime, commands: Vec<Command>) -> R<()> {
+    for Command { name, args, _roots } in commands {
+        let prop = |e: &Engine, v: &Value| -> R<String> { Ok(e.gfx()?.property_name(v.as_i32()?)) };
+        match name.as_str() {
+            "SignalGPUFence" => e.buffers()?.fences.signal(args[0].as_native_int()?)?,
+            "WaitOnGPUFence_Internal" => e.buffers()?.fences.wait(args[0].as_native_int()?)?,
+            "SetGlobalFloat" | "SetGlobalInt" if args.len() == 2 => {
+                let key = prop(e, &args[0])?;
+                let v = match &args[1] {
+                    Value::I32(i) => *i as f32,
+                    other => f32_arg(other)?,
+                };
+                e.gfx()?.global_floats.insert(key, v);
+            }
+            "SetGlobalVector_Injected" | "SetGlobalColor_Injected" | "INTERNAL_CALL_SetGlobalVector" | "INTERNAL_CALL_SetGlobalColor" => {
+                let (k, v) = if name.starts_with("INTERNAL") { (&args[1], &args[2]) } else { (&args[0], &args[1]) };
+                let key = prop(e, k)?;
+                let value = if name.contains("Color") { glam::Vec4::from_array(e.layouts.color(vm, v)?) } else { e.layouts.vec4(vm, v)? };
+                e.gfx()?.global_vectors.insert(key, value);
+            }
+            "SetGlobalTexture_Impl" => {
+                let key = prop(e, &args[0])?;
+                if let Some(t) = target_texture(vm, &args[1])? {
+                    e.gfx()?.global_textures.insert(key, t);
+                }
+            }
+            "EnableShaderKeyword" | "DisableShaderKeyword" => {
+                let k = crate::native::text(vm, &args[0])?;
+                let mut g = e.gfx()?;
+                g.global_keywords.retain(|x| x != &k);
+                if name.starts_with("Enable") {
+                    g.global_keywords.push(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn install(vm: &mut Runtime, e: &Shared) {
+    fences::install(vm,e);
+    on(vm, e, CB, &["InitBuffer"], 0, true, |e, _, _| Ok(Some(Value::NativeInt(new_list(e)?))));
+    on(vm, e, CB, &["InitBuffer"], 1, true, |e, vm, a| {
+        let p = new_list(e)?;
+        vm.set_field(a[0].as_object()?, "m_Ptr", Value::NativeInt(p))?;
+        Ok(None)
+    });
+    on(vm, e, CB, &["ReleaseBuffer"], 0, false, |e, vm, a| {
+        if let Ok(p) = ptr(vm, &a[0]) {
+            let mut b=e.buffers()?;
+            if e.unity_version == "2017.4.24f1" {
+                if let Some(c)=b.owner_count_2017.get_mut(&p) {*c=c.saturating_sub(1);}
+                b.retire_2017(p);
+            } else {
+                b.fences.clear(p);
+                b.lists.remove(&p);
+            }
+        }
+        Ok(None)
+    });
+    on(vm, e, CB, &["Clear"], 0, false, |e, vm, a| {
+        let p = ptr(vm, &a[0])?;
+        let mut b=e.buffers()?;
+        b.fences.clear(p);
+        if let Some((_, list)) = b.lists.get_mut(&p) {
+            list.clear();
+        }
+        Ok(None)
+    });
+    on(vm, e, CB, &["get_name"], 0, false, |e, vm, a| {
+        let p = ptr(vm, &a[0])?;
+        let n = e.buffers()?.lists.get(&p).map(|(n, _)| n.clone()).unwrap_or_default();
+        e.string(vm, &n)
+    });
+    on(vm, e, CB, &["set_name"], 1, false, |e, vm, a| {
+        let p = ptr(vm, &a[0])?;
+        let n = if a[1].is_null() { String::new() } else { crate::native::text(vm, &a[1])? };
+        if let Some((name, _)) = e.buffers()?.lists.get_mut(&p) {
+            *name = n;
+        }
+        Ok(None)
+    });
+    on(vm, e, CB, &["get_sizeInBytes"], 0, false, |_, _, _| Ok(Some(Value::I32(0))));
+    on(vm, e, "UnityEngine.Graphics", &["ExecuteCommandBuffer"], 1, true, |e, vm, a| {
+        execute(e, vm, &a[0])?;
+        Ok(None)
+    });
+    on(vm, e, "UnityEngine.Graphics", &["ExecuteCommandBufferAsync"], 2, true, |e, vm, a| {
+        execute(e, vm, &a[0])?;
+        Ok(None)
+    });
+    // Every other member records itself.
+    let Ok(ty) = e.managed_type(vm, CB) else { return };
+    let mut members = Vec::new();
+    {
+        let Ok(asm) = vm.assembly(ty.assembly) else { return };
+        let Ok(def) = asm.type_def(ty.token) else { return };
+        for &t in &def.methods {
+            let Ok(m) = asm.method(t) else { continue };
+            if m.body.is_some() || m.flags & 0x0400 != 0 {
+                continue;
+            }
+            members.push((m.name.clone(), m.signature.params.len(), !m.signature.has_this, m.signature.return_type.clone()));
+        }
+    }
+    let asm_id = ty.assembly;
+    for (name, arity, is_static, ret) in members {
+        if vm.has_named_binding(CB, &name, arity, is_static) {
+            continue;
+        }
+        let label: &'static str = Box::leak(name.into_boxed_str());
+        on(vm, e, CB, &[label], arity, is_static, move |e, vm, a| {
+            // INTERNAL_CALL forms pass the buffer first.
+            if !a.is_empty() {
+                record(e, vm, &a[0], label, &a[1..])?;
+            }
+            Ok(match &ret {
+                TypeSig::Void => None,
+                TypeSig::Bool => Some(Value::I32(1)),
+                TypeSig::I => Some(Value::NativeInt(1)),
+                TypeSig::I4 | TypeSig::U4 => Some(Value::I32(0)),
+                _ => {
+                    let t = vm.signature_type(asm_id, &ret, &[], &[])?;
+                    Some(vm.default_value(&t)?)
+                }
+            })
+        });
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/xmoezzz/rfvp",
+  "commit": "062fec82033b554b9eb3b5da069518c0c96a354e",
+  "license": "MPL-2.0",
+  "patches": [
+    "Native original VM policy is first-class workspace source.",
+    "Shared text/font/reveal, image decode/conversion/tone/blit mechanisms are CrySirror engine APIs.",
+    "Files, images, puppet draw declarations and channel audio use client-scoped CrySirror services.",
+    "No original software renderer or software mixer is compiled or retained in the VM."
+  ],
+  "implementation": "Original native VM source is maintained in ../crysirror-rfvp-vm; see its SOURCE.json for origin hashes and patches."
+}

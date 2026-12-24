@@ -1,0 +1,69 @@
+{
+  "repository": "https://github.com/xmoezzz/siglus_rs",
+  "commit": "5f358ef1360b0439e92aed2b749e8f25d8721954",
+  "upstream_license": "MPL-2.0",
+  "scope": "Original PCMEVENT default native resource/routing profile; portable shared cursor, async frame intent, wait and save mapping",
+  "implementation": "Thin native semantic bridge calls CrySirror HostServices sequence cursor and existing resource/voice/channel APIs. All timer, weighted selection, RNG interval work, decoding, DSP and resource/transport ownership remain shared.",
+  "limits": "128 event declarations; shared sequence/source budgets and explicit canonical aliases; default PCMCH native routing. Runtime payload schema 6; original file codecs unchanged. Native skip acceleration, broader routing/discovery and whole-game acceptance remain open. Pending-admission input buffering and exact native frame-action/event ordering remain open.",
+  "files": [
+    {
+      "path": "crates/siglus_scene_vm/src/runtime/forms/pcmevent.rs",
+      "bytes": 16073,
+      "sha256": "d5838068bf29aaad0cfd1fe76cd700bbec0042be0c0635d0a9c1d2cf60613145",
+      "existing_reference_matches_pin": true,
+      "review": "Complete 472-line original dispatch, selection, interval/duration acknowledgement, frame loop and 1024 guard.",
+      "copied_into_engine": false
+    },
+    {
+      "path": "crates/siglus_scene_vm/src/runtime/globals.rs",
+      "bytes": 264470,
+      "sha256": "b00eb432bf4c005e5a64c95e544faa4e0c65ab890a4c24f5944bf5268958f7dd",
+      "existing_reference_matches_pin": true,
+      "review": "Complete PcmEventLine and PcmEventState declarations/default/start/reinit methods.",
+      "copied_into_engine": false
+    },
+    {
+      "path": "crates/siglus_scene_vm/src/runtime/wait.rs",
+      "bytes": 72576,
+      "sha256": "75aae7791c1683e9f5fb22f3b0d377a957efe18ebdc72febdef94e1f14fbe9f3",
+      "existing_reference_matches_pin": true,
+      "review": "Complete PCMEVENT wait, polling and key-release branches.",
+      "copied_into_engine": false
+    },
+    {
+      "path": "crates/siglus_scene_vm/src/vm.rs",
+      "bytes": 610381,
+      "sha256": "e0bbd6546ef6e1375c36ceadbd321ce8f7af8d180c61f011ef28da60e2db8d62",
+      "existing_reference_matches_pin": true,
+      "review": "Complete write_cpp_pcm_event/read_cpp_pcm_event functions; LOOP/RANDOM original restore policy.",
+      "copied_into_engine": false
+    },
+    {
+      "path": "crates/siglus_scene_vm/src/runtime/forms/pcmch.rs",
+      "bytes": 21263,
+      "sha256": "3b9adac29ce1bcad4bdfa9df641eae6c550471c2342b1fd7e102f20542eb583d",
+      "existing_reference_matches_pin": true,
+      "review": "play_event_line and native channel source/routing policy reviewed for future mapping.",
+      "copied_into_engine": false
+    },
+    {
+      "path": "crates/siglus_scene_vm/src/runtime/forms/math.rs",
+      "bytes": 15114,
+      "sha256": "b2c9b8eca1c911b43450e13d81b34ec89f644ae3675e473b01a2c5101a13ad20",
+      "existing_reference_matches_pin": true,
+      "review": "Complete selected xorshift32 and RAND function branches: shared script RNG and inclusive math bounds.",
+      "copied_into_engine": false
+    },
+    {
+      "path": "crates/siglus_scene_vm/src/runtime/mod.rs",
+      "bytes": 657443,
+      "sha256": "6e2826deddcdc22d3cd146dc12e3ab2052b1c16fa417f380b517e689585d87e0",
+      "existing_reference_matches_pin": false,
+      "review": "Selected original tick_frame clock derivation and PCMEVENT call site; ordinary/skip game delta versus real delta.",
+      "copied_into_engine": false,
+      "reference_difference": "Pre-existing visibility-only patch: pub(crate) mod wipe_mask -> pub mod wipe_mask; clock feed and PCMEVENT call site are byte-identical to the actual pinned blob.",
+      "reference_sha256": "b9d8ec4d70df13d7855d6ff13c9384653873795c2755f128d45afd61b522121d",
+      "selected_clock_feed_matches_pin": true
+    }
+  ]
+}

@@ -1,0 +1,1273 @@
+{
+  "repository": "https://github.com/xmoezzz/ethornell-rs",
+  "revision": "28c5294b80d554e6c7e6d49f6d16d9994b6bc66d",
+  "license": "MPL-2.0",
+  "mode": "integrated",
+  "reconciliation_base": "0cfff1d274ecc4554d0af8af1c7b1c7908595e96",
+  "reconciliation_note": "The previous import had no pinned source record. This commit matched its normalized upstream files except the preserved host changes; it was used as the three-way merge base, not asserted as the original import revision.",
+  "normalization": "Map each upstream crate to native_* internal modules, lib.rs to mod.rs, crate/external paths to internal modules, wgpu to bgi_wgpu, and MPEG to the workspace codec; format Rust with edition 2024 and skip_children=true.",
+  "local_changes": [
+    "CrySirror-owned session worker, immutable completed frames and session-owned 48 kHz stereo PCM; bridge upstream scene/movie scheduling to the existing host output queue.",
+    "Keep host-selected bootstrap, optional owner font, input/dialog/window commands and installed-resource view. Detection delegates BP image bounds and archive language tags to the retained runtime.",
+    "Primary-root native writes use the private user overlay. Preserve Windows/Unix capability I/O, network user overrides and media sentinels; omit upstream tests that require its narrower writable-name whitelist.",
+    "Keep the native GXM session, existing GPU namespace and workspace MPEG codec boundary; standalone upstream launchers/audio devices remain disabled.",
+    "Keep the upstream mobile output/recovery module inactive in crysirror-host sessions; the CrySirror host owns device lifecycle and retained PCM output. Compile the frame/PCM adapter only with crysirror-host, while preserving standalone HostRuntime for native renderer consumers.",
+    "Apply publisher language selection only to the canonical system.arc bootstrap, and share the BP bounds check with the launcher. Retain the host font session, custom startup, virtual canvas and H2O dispatch differences. Exclude the standalone macOS picker and mobile launcher. Exercise localized restart, mixer routing and storage unwind under the host."
+  ],
+  "files": [
+    {
+      "source": "crates/ethornell-app/src/animation.rs",
+      "sha256": "431bc0a805e36410561240d15e1ceebf264fe4cb07bd1c5d5ab94a182150c709",
+      "local": "src/native_app/animation.rs",
+      "local_sha256": "0198184dc290e589132e30151b90684f52082d10efb0d050e99f4474d44f66f9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/audio_runtime.rs",
+      "sha256": "b56dc36cf919fafac969c013e18829ac3b359827c8a84bffae4a2e81071712b1",
+      "local": "src/native_app/audio_runtime.rs",
+      "local_sha256": "3ec68ce277f5398ab05840e74908bb19a450ea3c56e64e3d4d5c38b24acf831f",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/auto_input.rs",
+      "sha256": "1bed584c83f0bb767606723f38c3930ed2e67c8704a7c4b56f87f2c0083248e2",
+      "local": "src/native_app/auto_input.rs",
+      "local_sha256": "1bed584c83f0bb767606723f38c3930ed2e67c8704a7c4b56f87f2c0083248e2",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/bitmap_blend.rs",
+      "sha256": "70a1919ec2040c1ccd7c872cd5694aa45efa43ff1ee3219267de0ad4d9e498da",
+      "local": "src/native_app/bitmap_blend.rs",
+      "local_sha256": "cc16cffa31a8c581b76a93047a41fe36aee35f86a712decea4d37cec698a46ee",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/bitmap_kernels.rs",
+      "sha256": "068bfb33c4c2d4fa2f0181ccb701c4739954350528ba39fd7fccc879fde8f516",
+      "local": "src/native_app/bitmap_kernels.rs",
+      "local_sha256": "d588c99c6c96626c4276a45d09536695625fee7552dc3d50435ad606b4a87ba1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/character_image.rs",
+      "sha256": "b6d27aa10b641b770e0b2beabae594654af4ca015ad711ae53f3a878a1ee2ae2",
+      "local": "src/native_app/character_image.rs",
+      "local_sha256": "2437ac8919811000ba69700f8f1ee4856262791ea50011bcf357f5de23e547d3",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/dc_cache.rs",
+      "sha256": "5b7ef6f229391ab8c5b24175aed7cf9abf8f9fbb4bf4c145d6f29637ba0fd099",
+      "local": "src/native_app/dc_cache.rs",
+      "local_sha256": "39c0c3ff5e1fcdebf9b9eaa858e4d84f8c6ffbbadc7334e2b822b95f1a871e70",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/debug_trace.rs",
+      "sha256": "d8c56d6511c1a9898c0d4df9c86b71b929b4fa233f434c3dfbdc1735f302b327",
+      "local": "src/native_app/debug_trace.rs",
+      "local_sha256": "d8c56d6511c1a9898c0d4df9c86b71b929b4fa233f434c3dfbdc1735f302b327",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/dialog_protocol.rs",
+      "sha256": "024de6ffa00c368851659441774e53e641cb504abe1741e0bc65ac6923db2362",
+      "local": "src/native_app/dialog_protocol.rs",
+      "local_sha256": "294d2163724c36bb50f0747c880b17006647888d1344813a393226b9535c9136",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/display_tree.rs",
+      "sha256": "814c7214e97b55f874fbd78fe174231128eb7e013379a8aaecb744efd919e9fd",
+      "local": "src/native_app/display_tree.rs",
+      "local_sha256": "814c7214e97b55f874fbd78fe174231128eb7e013379a8aaecb744efd919e9fd",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/effects.rs",
+      "sha256": "48a39923e6a6a92c2fe40e361321beb98ab0aa90ae9c4f0e14b6fcec4b53cade",
+      "local": "src/native_app/effects.rs",
+      "local_sha256": "8df6d884e410df28cc5bb24b4ca49c5cc40c0e3f118610d5d0fdb18f025e2017",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/file_policy.rs",
+      "sha256": "19d7e3835a4e59afab6678e14fcc037bb16d1efb9e6ba243e2fc2d0eb6e5a55f",
+      "local": "src/native_app/file_policy.rs",
+      "local_sha256": "2d5d6fe1c8504e84e7fd2cd6a4b9b4be9645259f158eaea2f9995fbcbc423f15",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/file_policy/hosted.rs",
+      "sha256": "953c95068bd3fc6d76ad515310499b46e6298f002fa2c0f008accb6b26257571",
+      "local": "src/native_app/file_policy/hosted.rs",
+      "local_sha256": "08c502d3d2da0ee2d521b76303050f304c8267061fa7d3745eaa1001f0c1bc65",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/file_policy/network.rs",
+      "sha256": "fd9a81810ac10442b8f71d381f0e2e82804555c306780a7ef0a7640746a8c48a",
+      "local": "src/native_app/file_policy/network.rs",
+      "local_sha256": "97001beb107de4be7149456490dfd460a4c84fc67d6c57aa6f2a4bed1942e9e2",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/font_transform.rs",
+      "sha256": "7ec69b7e60ed04eaddf480042fb41b1f5a54752316a2c6e645286db002d91156",
+      "local": "src/native_app/font_transform.rs",
+      "local_sha256": "7ec69b7e60ed04eaddf480042fb41b1f5a54752316a2c6e645286db002d91156",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/frame_presenter.rs",
+      "sha256": "354b3a0d508db69505b774a62426dee5f0d4b51b2fee406be2afa919e6fe7b8c",
+      "local": "src/native_app/frame_presenter.rs",
+      "local_sha256": "5ad72277d4621c2a5fe37a77c9194da48eaad38e5e8fc6e430b48b81cb3baaff",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/game_config.rs",
+      "sha256": "0ef3006f9ea9c86656589c74b94305d60cacea2bd26286f005de710def07604d",
+      "local": "src/native_app/game_config.rs",
+      "local_sha256": "e41e082d0b58f2a9785e46bc413e3eeceffbf663e396f8650eb5f8b49ce591fb",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/game_font.rs",
+      "sha256": "5d02ca612eeff13dda19c6e4b01bf3ced95a46790752dbe38744cf98dd141e07",
+      "local": "src/native_app/game_font.rs",
+      "local_sha256": "e3e5b38523e7d0f417d64c1b2f9db536989ba9089c3f62183eeecbfb18372375",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph.rs",
+      "sha256": "fd513065921a265bb2e381bd3dd301afe6418e9daec53957c27ebea66684058e",
+      "local": "src/native_app/graph.rs",
+      "local_sha256": "c03e2df0c940f4475ae16f3d179acc2a9627f23f458860957b1cf0757ae4a56e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_bitmap_nodes.rs",
+      "sha256": "4053272b5c7a74200cee6cd95a94a9e82db95a21c7313a7d9bc81e88e1205a40",
+      "local": "src/native_app/graph_bitmap_nodes.rs",
+      "local_sha256": "c77f9f89cc9ad1d557fb1771b20e9d4dd74729c6d564d7113162f2870e72d51c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_color.rs",
+      "sha256": "5db953cfadfc9af7669a57fe73bb199b7156874665158d8de5fbb00904c713e6",
+      "local": "src/native_app/graph_color.rs",
+      "local_sha256": "4aad39af339056584b3020b21b891eaec5b8ab6cf49e17c28162d88e21fd980f",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_config.rs",
+      "sha256": "31a69d4761d9b5ea76da580d19444a3cc56460936f0085189781d25478246a7b",
+      "local": "src/native_app/graph_config.rs",
+      "local_sha256": "31a69d4761d9b5ea76da580d19444a3cc56460936f0085189781d25478246a7b",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_defaults.rs",
+      "sha256": "6f2d4b4ea9b0dfc72b0169aa0a87b635b9ba04f276fa875c8b590d05c8052d7c",
+      "local": "src/native_app/graph_defaults.rs",
+      "local_sha256": "ad2444694d985b924217670eb8903e78ecf63b253f2dd1ea5d66c7b88574a386",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_effect.rs",
+      "sha256": "edc96a5211206ceddc82025001e18e3de116330be1bc51059d12a71dc25591f6",
+      "local": "src/native_app/graph_effect.rs",
+      "local_sha256": "cf96d1df90307e5383cec7145367f8c3d33f527eac31b60599405068e13a3f01",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_flash.rs",
+      "sha256": "09039487718db4b8dcfece1f60011014e5609f2a892c6c41211533a351d90085",
+      "local": "src/native_app/graph_flash.rs",
+      "local_sha256": "aaf495620beab72a5623186e5f52a9cdf7619b5c41b501ec93125e3e496fbda5",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_flash_console.rs",
+      "sha256": "1c253ba4656c4db2cd5f0fdb33e3dfc0d91bc3e0dfe486da7dd873b0cace1baa",
+      "local": "src/native_app/graph_flash_console.rs",
+      "local_sha256": "71e4fa595cf8c8307e9b6c4319e6e285b5392413ba3f839ea953d204d1314007",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_group.rs",
+      "sha256": "70aba20e75dfff51c14e32047a51e9b4aea98d2ed8c3743229a97e6431d622fa",
+      "local": "src/native_app/graph_group.rs",
+      "local_sha256": "70aba20e75dfff51c14e32047a51e9b4aea98d2ed8c3743229a97e6431d622fa",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_input.rs",
+      "sha256": "35fbc518adb7da25ac502bc15b111435a7b2ed35b3a3bb80715e37910fae712b",
+      "local": "src/native_app/graph_input.rs",
+      "local_sha256": "c38119fab1b050b5ee43f1be5e5768c27422e98ae0799f549021f7cd14d8a9a7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_knob.rs",
+      "sha256": "60f139648e391270eb0f67441bb0ed0c09b33bce6cdc4413596b7bbadebe87ce",
+      "local": "src/native_app/graph_knob.rs",
+      "local_sha256": "60f139648e391270eb0f67441bb0ed0c09b33bce6cdc4413596b7bbadebe87ce",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_links.rs",
+      "sha256": "8227adc1cde454a3b1f638c5bb73adb9563e017b5db8560e88d2b90e14e62e28",
+      "local": "src/native_app/graph_links.rs",
+      "local_sha256": "8227adc1cde454a3b1f638c5bb73adb9563e017b5db8560e88d2b90e14e62e28",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_movie.rs",
+      "sha256": "14dc275bb2e50a0e6c7737ebb837583993ba8d43a5e2fe0f79268328887d81c8",
+      "local": "src/native_app/graph_movie.rs",
+      "local_sha256": "435de9fa79fd8b1432bd6ef5b73f3ce148e070e01d3194c2271ffd33716167fa",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/graph_sprite_targets.rs",
+      "sha256": "852dd6347e88276f85e2e167da3bc0c8f7b8f5bf9e47b7671ff62a2a60230570",
+      "local": "src/native_app/graph_sprite_targets.rs",
+      "local_sha256": "852dd6347e88276f85e2e167da3bc0c8f7b8f5bf9e47b7671ff62a2a60230570",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/headless.rs",
+      "sha256": "4723871a97fc0481a8cc72891cfaeafe271c66c1e91e7a3af08f811a96fdb57c",
+      "local": "src/native_app/headless.rs",
+      "local_sha256": "10b540f1207427c08a683f493b41a6ace8ba1e1d1a7d5f5a9c6c4465019a1d7e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/host_dialog.rs",
+      "sha256": "f32e6afc77b247aa7c34f20851263bbc253f460e6744953090642121505d13ec",
+      "local": "src/native_app/host_dialog.rs",
+      "local_sha256": "5b33a10b69e97f7074c09f96ebf965e334c365d90a0fea0208955188d7512b36",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/host_installer.rs",
+      "sha256": "19d83dbef9810ef4ca22193945cb3f9d79751d9fe32482bd7eb9c7d4155053fe",
+      "local": "src/native_app/host_installer.rs",
+      "local_sha256": "19d83dbef9810ef4ca22193945cb3f9d79751d9fe32482bd7eb9c7d4155053fe",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/host_runtime.rs",
+      "sha256": "5926b62dae3843965a2d13ea17e50be713aaf0212959c5017863925c5befcdbf",
+      "local": "src/native_app/host_runtime.rs",
+      "local_sha256": "f30246e1d8958e993c772d43006b5003b0860a5c3d183ae7147097b91a99df04",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/input_state.rs",
+      "sha256": "8fc5eaff9c9c951affad52d2547df241dc6e73e05ab30d8bf9e863e6a5f281ae",
+      "local": "src/native_app/input_state.rs",
+      "local_sha256": "8fc5eaff9c9c951affad52d2547df241dc6e73e05ab30d8bf9e863e6a5f281ae",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/launcher_settings.rs",
+      "sha256": "02ed65df8988bead4c16f409805bbb50a0794fe1736ee4b896ddd89da5e0f58a",
+      "local": "src/native_app/launcher_settings.rs",
+      "local_sha256": "b0038e84b843b5e0a45d5f41aa3897a0070d584fe5bcaa7faa96e90fb9f147cb",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/lib.rs",
+      "sha256": "2898bc183630c53057f4ac940b2d70a50e14692d8b1eea5bde783942cff11f2c",
+      "local": "src/native_app/mod.rs",
+      "local_sha256": "2984cce75ed2ef0066b1864deece26f416d936e56c6f88c9cef567085281a3fd",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/mp4_movie.rs",
+      "sha256": "5b35045c176ef4760d1da4cfb3467cab425d144543202a5ed1d389a31278badd",
+      "local": "src/native_app/mp4_movie.rs",
+      "local_sha256": "c1ad0c7400b255176c58f6c47b12932d0d46b31af51afc2ae6726546794e51b4",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/mp4_movie/codecs.rs",
+      "sha256": "df72be3b2f8b97a129d5e6980e7f10b4361cd8d8ec7263f3f8fbb9702d953b8d",
+      "local": "src/native_app/mp4_movie/codecs.rs",
+      "local_sha256": "ca7325071a2810704c34d341942afd30a1a74c99e3ccfa8c2c4c18a7078ff54c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/mp4_movie/vita_hw.rs",
+      "sha256": "03420b667faa4e7694872bcac894c11ccd5df67cdfd8acfd3a6c5c9b44a6648e",
+      "local": "src/native_app/mp4_movie/vita_hw.rs",
+      "local_sha256": "f8ebbbf413e01668b87f8ad386fa2024eecfe2b06e0297e687645221f50beb6f",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_background.rs",
+      "sha256": "75a15bc0d3db7988f32e8271125a35077fb4789b86578349553c0e5f3394c2c7",
+      "local": "src/native_app/native_background.rs",
+      "local_sha256": "52538be6fb07433c4da5b63117bf7658ee817f6e42b3fe835d5b85d5832d02b6",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_background_effect.rs",
+      "sha256": "e3a2d2284ed773ffc37e9e040129628cf010c91beaa5622459fe1784a1de0b08",
+      "local": "src/native_app/native_background_effect.rs",
+      "local_sha256": "edc429248334d1628929bc6a90ed9b81492665a03f95ba346e015fda882d388e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_backml.rs",
+      "sha256": "bcd5e76327050ad79fc781d7bf674f992882552f5f173a6f17c081f92159d77a",
+      "local": "src/native_app/native_backml.rs",
+      "local_sha256": "7d045b9be2a16589f30bc3cafc3e59730270ac1883000e024fe53d17cb0a6ae6",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_bitmap_transforms.rs",
+      "sha256": "854c9e723b1697e51408cb6dd1c6b0e8dbb255334088a6b663b7c6088f940925",
+      "local": "src/native_app/native_bitmap_transforms.rs",
+      "local_sha256": "7549c2f80643d11bf09b942bb0d16de7d7c2c16cc841594f55216136e28c2b8e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_display.rs",
+      "sha256": "10aa1d4f28a7cfd3b007d32ef438232510a18cb51215204af9b07ba2248859e8",
+      "local": "src/native_app/native_display.rs",
+      "local_sha256": "10aa1d4f28a7cfd3b007d32ef438232510a18cb51215204af9b07ba2248859e8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_effect.rs",
+      "sha256": "c1e28ebf66c0281aa8e7514bee14f64447a3c08aa55106bbe7d794007e7e21e4",
+      "local": "src/native_app/native_effect.rs",
+      "local_sha256": "db3c176829741a0ab1e7e5a48b70184ab7c76e85fec24cc9e2155fee9a61c5f6",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_effector.rs",
+      "sha256": "64232bcbc5c5894b5ca26a9f89f23d881e427c7edff760e432db385fe5f82bcf",
+      "local": "src/native_app/native_effector.rs",
+      "local_sha256": "9823cfa31577538e56d592ccad04c691fdcf48ceacc876033adbdbd8f305f73e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_graph.rs",
+      "sha256": "3811df2ce66a53be8cc14d089fcf10e80a09f62d89bfb75126ffb2564ec188a4",
+      "local": "src/native_app/native_graph.rs",
+      "local_sha256": "2d387d5ba9e28a817fc9077224dca1f03ac513403456478395f39c14f8213e10",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_graph_ext.rs",
+      "sha256": "8b9a25bd83ddde4a16b83992ca242ce9c671f5324c551b5ab2c8c708546ade44",
+      "local": "src/native_app/native_graph_ext.rs",
+      "local_sha256": "6cd33c80cc63e17fb163a58d1f51957986e6fbb866d98ed3a5aea216eee04416",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_graph_resource.rs",
+      "sha256": "65c98e7672e693b5f79db5fbb53459d471cefe384fd4b1774492afaadecb2cbc",
+      "local": "src/native_app/native_graph_resource.rs",
+      "local_sha256": "cd7b621f9ee838fa8eecfe4dc3907256386a4b6e5e6059e9ecb45d2c1acf1d68",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_graph_sys91.rs",
+      "sha256": "6d98f7304d7349a3fe0151248a931cc805dabfde601e9e95f257c5cc726baf4c",
+      "local": "src/native_app/native_graph_sys91.rs",
+      "local_sha256": "b32997b044f6f660774b4ce5dc4d7f06865b8cd8f7bfa5ae07dae3eb5355a804",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_graph_sys92.rs",
+      "sha256": "50ea0f3d9e063a545bc723ad5bbabdc4a2d386308baf716b0aabc9be11039671",
+      "local": "src/native_app/native_graph_sys92.rs",
+      "local_sha256": "0a31464ba7da964f8965f8f3be1deaca524705caeca52641a47583923ae55377",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_input_chain.rs",
+      "sha256": "0a9a7e2dbc9a7e5933bf1276970284cd13627dc276696d33b6147686573bf8ec",
+      "local": "src/native_app/native_input_chain.rs",
+      "local_sha256": "7ebde7c7a62214c5e336513a5d32c66d3a416181a13d5513e75e001d290dfab2",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_landscape.rs",
+      "sha256": "8993bea879152f54fd021afeee0ec8aa110c0dc75c46f1905303919b989f48dc",
+      "local": "src/native_app/native_landscape.rs",
+      "local_sha256": "59d5067d15c1ed5774ac3d3adb303f64b4c2de1c5e8ece8a23b736e3a3a0973f",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_map_filter.rs",
+      "sha256": "a2cdcb0e08c67696423b4b208444df1026dfcb50e71f62f9b1b6d8c27b6bb905",
+      "local": "src/native_app/native_map_filter.rs",
+      "local_sha256": "1fc6b6b3f39f80d6035c721944d0d2168a7d6c50a9ab7baebce90d5588591d59",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_particle.rs",
+      "sha256": "a4b9b5dc4e57ba06e38b76efe06083066a7670c4d02f4c92b345e345bbf9fd35",
+      "local": "src/native_app/native_particle.rs",
+      "local_sha256": "9c1fb4fc0d288425a7eb793801db4e1bd8fcf07ba072307e9aded9ef0dad4024",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_profile.rs",
+      "sha256": "4327f877f6a2f204f237265ca5628153bd549aacb6696cf08b131852c8f4f46c",
+      "local": "src/native_app/native_profile.rs",
+      "local_sha256": "e8e58c4f488b7dcd141692a796be94f04f1447cbc105834c00c9fb05156e9628",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_projected_source.rs",
+      "sha256": "ce35eb28e7b752b540c168ffea0d02ef3912e6bf01995a0b64cd4cca4f9bba4f",
+      "local": "src/native_app/native_projected_source.rs",
+      "local_sha256": "b358ad5f831488fb0eda7193ae62e29871c8c05045969c787cce3d4e59563d99",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_selection.rs",
+      "sha256": "b30ff79777fb0441523fefa820d4f8fab815a4bc0d52e77060274e7de908942e",
+      "local": "src/native_app/native_selection.rs",
+      "local_sha256": "d50b4928bf713fb007e477a6fea9c4ec7db536b851f08a592fea1f75d4451f5e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_sound.rs",
+      "sha256": "61b8746d1375057bf81e20f11350c590f7b13962f90c87d528a2bede38e94857",
+      "local": "src/native_app/native_sound.rs",
+      "local_sha256": "b874ab28b4a49e1fae1591871c0994d3764fa0053823c39d65d93d6b3016a87d",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_sprite_aux_mode5.rs",
+      "sha256": "d9092a00dbded47396441d55145eeda1641ca5138f2a0143fe46bc7acb16595c",
+      "local": "src/native_app/native_sprite_aux_mode5.rs",
+      "local_sha256": "dc6aca60153164f7e1f6be6e0eb0350bbc0e9b305d1a17ae82cc786326f97d20",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_sprite_filters.rs",
+      "sha256": "9ad9b1ae167809c2e168ca05282f7b1c97e688fdadcbf79e15e6be4938252539",
+      "local": "src/native_app/native_sprite_filters.rs",
+      "local_sha256": "f746ef39001efbeaee0e963c1ae5332972d4fee58ac4d71d90bd05c8575b0a09",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_sprite_link.rs",
+      "sha256": "65ac2dfd2084038f1ebd9fad2414676f49757af439e3d5784473378d498fe060",
+      "local": "src/native_app/native_sprite_link.rs",
+      "local_sha256": "0dca5458f1d6b2ccc0e1f1841dff1e0c17e0dd57c4e8747777490aa5b05e55f8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_sprite_mask.rs",
+      "sha256": "06b89c8553cf1e97c60fe5e1ace4cbc692444e0aa661b23157bf67d48e096f50",
+      "local": "src/native_app/native_sprite_mask.rs",
+      "local_sha256": "363ef096164202ddecddcbc6210831b5944bdff3830acdaf6a9ac622c10941b4",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_sprite_perspective.rs",
+      "sha256": "17206c585311338920d55f155d2d0ca4c1bad05ada05daa7911ad1b6b484cd03",
+      "local": "src/native_app/native_sprite_perspective.rs",
+      "local_sha256": "58a58face912320b1f0ef7775f5c737979966335cf8fdc38e5720c5dcdcc9b9c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_system.rs",
+      "sha256": "81bf39beacbc4aee0460387b658312d46aeb00cfa8de52e52f706dc501714889",
+      "local": "src/native_app/native_system.rs",
+      "local_sha256": "16e77cadc0d90456b96c6e68974b4f450a6481006ab38fd769e28fbbe86fc10d",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/native_user.rs",
+      "sha256": "65428e16d514ba31cf9bfccbf69d4d04f631fb09d688e5ab0da89443c624dfa2",
+      "local": "src/native_app/native_user.rs",
+      "local_sha256": "1fe5ff76861dc237a620929db401db6db027ca9a710a7376881aa48b1d97b04a",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/object_inspector.rs",
+      "sha256": "bf00256631513f014fe2c017106552b4f4fe98a24d70c863282e1219aa4bb885",
+      "local": "src/native_app/object_inspector.rs",
+      "local_sha256": "473cedcaee1d1dfbdd0f47474981fd95392b61e0d3bc40825d7e80a1e361d151",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/perspective_blit.rs",
+      "sha256": "c155dc935a953420236dd1d0f024eb505b7056a6cfd3d46d70f2c3863519cdc6",
+      "local": "src/native_app/perspective_blit.rs",
+      "local_sha256": "dbbe8e46f91d31f67458180c199ef6fd880583110747b6f71debfef90b99b574",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/platform.rs",
+      "sha256": "198005c17aef88b064f551bb20a08c93a34624a283a06e116be410cfc8cde892",
+      "local": "src/native_app/platform.rs",
+      "local_sha256": "4429ce349431a30464ff22f880ee270fa4c5a5338e666f183fc55cb65cee1978",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/presentation.rs",
+      "sha256": "5187dce2246c76f48a4e895ded78a95311795e2186ee8c783583f04a285bb7bb",
+      "local": "src/native_app/presentation.rs",
+      "local_sha256": "a891e4f9ccafbec4603068e0bd95283a75a2f4514dcbef013042380986e67ea3",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/property_inspector.rs",
+      "sha256": "d1dab2958ff3b4bdf7dd51e7d558d15aaca6a80fdd9b415537395992cdb49634",
+      "local": "src/native_app/property_inspector.rs",
+      "local_sha256": "1ac26ba8eb2eb6fa52163eb4509d2d1f306e110d08154b5c48011ffd95f0398a",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/resource_lookup.rs",
+      "sha256": "62b3ca680604713e318e7a1f83933268305e637a608e9778e4f4c9ac10a4efe8",
+      "local": "src/native_app/resource_lookup.rs",
+      "local_sha256": "1722038aa4f7bf3654ec1c0d3c7ed6fd0c36a1e3b2cdc5abfcfe009671f775ff",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/ruby_registry.rs",
+      "sha256": "dac767bee0431d41afbb17428567ed70147596104e0223f9bc79bfedadd46dd9",
+      "local": "src/native_app/ruby_registry.rs",
+      "local_sha256": "dac767bee0431d41afbb17428567ed70147596104e0223f9bc79bfedadd46dd9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/runtime_frontend.rs",
+      "sha256": "4074c207c8df364a3a7b1ce9cca711c93c1b9c993bec7d4f71dd82c3ad9e360d",
+      "local": "src/native_app/runtime_frontend.rs",
+      "local_sha256": "8521ad9cdfed4d3c9f0758415c3cbccd52d8b9eef6c716a27ba630f54ac92016",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/save_repro.rs",
+      "sha256": "9309e09697b0517e5fa61d2efcba17caa71a33f996712c2210222ed9c19a7aad",
+      "local": "src/native_app/save_repro.rs",
+      "local_sha256": "a7031a754e2b3cb1a19ecdb4110550921c97df61a262289bbaab125c2df9c428",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/scenario.rs",
+      "sha256": "577a1ec7f721f00ee00bec7011e05353729c8a9b5b20beec2eebc7343db923d6",
+      "local": "src/native_app/scenario.rs",
+      "local_sha256": "ca152ecc629249658850b6616181e73f076c0f37c6366b150143b05a8f7427a0",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/scene.rs",
+      "sha256": "43850d799460ba61c2617f844fff88b1ff4f5af415e29951b8633e5f629f78b0",
+      "local": "src/native_app/scene.rs",
+      "local_sha256": "43850d799460ba61c2617f844fff88b1ff4f5af415e29951b8633e5f629f78b0",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/script_api_profile.rs",
+      "sha256": "ba863e0e6fbdf654d90e0a780ada244e80dffe1872035f48f5c506b11a34d245",
+      "local": "src/native_app/script_api_profile.rs",
+      "local_sha256": "409cd1769cae08088369a404dbb6bf90c2efb6febb1f9e8de30933e842ccd83d",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/snapshot.rs",
+      "sha256": "1631d8de18f38b7be9e2b9c2543d7d1f7a1c3e095f04ff669a46e051e4c9f45e",
+      "local": "src/native_app/snapshot.rs",
+      "local_sha256": "cfd78ac43c7749c89108b7c7cda2e452f74e785a33515dd7827c47cd894ffa46",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/surface_controls.rs",
+      "sha256": "a9032545bfb735e65c8ec4159ea3dc4987a2983e3764d31c509ac555a384073c",
+      "local": "src/native_app/surface_controls.rs",
+      "local_sha256": "f2ac6899d096881459e4a623143c0d5034e13604f548dd05e7f80be22506aa20",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/target_checks.rs",
+      "sha256": "6ed597ebd111d922f59a81026deaa877b4f513b4ba7fe428f75bb15ed62abddc",
+      "local": "src/native_app/target_checks.rs",
+      "local_sha256": "f7fd3697b22bbc799c06cb650ba299a29a21511fcc8b5145aee413b3974c4be8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/text.rs",
+      "sha256": "2ee000bf7a127bef9b5c5b801bc3ce086519cda2528d933ac6e388213fe46c08",
+      "local": "src/native_app/text.rs",
+      "local_sha256": "263210758769ff9c93db7d0dfb7a4990432e07c993d87309b4e4c8e9735f1956",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/text_anim.rs",
+      "sha256": "36fdd59d8291beeb090fe18508aa4211e4d754a40466c995860ed36542e17976",
+      "local": "src/native_app/text_anim.rs",
+      "local_sha256": "e5e9cb019b52274a86fd2f219a860d4b5cca42cfdd61360545a89a3d0d7ce4d9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/text_encoding.rs",
+      "sha256": "b65347f97cb63a1010f51b760c7e3cb3c97811ed36a3f43c5de967b2550ff481",
+      "local": "src/native_app/text_encoding.rs",
+      "local_sha256": "619ab228ce0f5c15b5540d17c10d199b57063d3698b4aaccbb5ba7555fbced96",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/text_layout.rs",
+      "sha256": "72893aa8b238b649949714de54e6ec721abb19e8c8acb5f2b33330440b5ea54e",
+      "local": "src/native_app/text_layout.rs",
+      "local_sha256": "ec363fbec51fa63a5fd00a18e6b0ba54df6cbbc12a283f45eae790c3a420c682",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/timeline.rs",
+      "sha256": "5ea7ac3fc2f1455c6332a3b283128bd8ece394b6244a9cfce4b7d9a3bfd5e522",
+      "local": "src/native_app/timeline.rs",
+      "local_sha256": "89eb7ce9d5be8af54637a243e14a42f4b6f3b748521aa64d799cbdf9fadb2b82",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/timing.rs",
+      "sha256": "dff154c41e19068150a29b7159939c5e8a14c4001acfcc41c2dfcaf1c6dd3e00",
+      "local": "src/native_app/timing.rs",
+      "local_sha256": "f5a72b67fe7b17b140039a564f99d821c9fe506186357d4f9859fb73654284cd",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/title.rs",
+      "sha256": "c5ba35d55744f887997cd0aab77fd54f8e45c9eb5f5e902bde7237adf2fa4635",
+      "local": "src/native_app/title.rs",
+      "local_sha256": "3654f74bcca9339399ad03dd30210aeeb88a52826cc7d946bd83e4ec6a1a1036",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/user_files.rs",
+      "sha256": "e7ccbfe97b481856683c4dd0cce7d4f50995ec734206742e97096ba150798622",
+      "local": "src/native_app/user_files.rs",
+      "local_sha256": "1ede94afdc29a3dda74c525787f6304de1d07744077dd04e2bb5aafc74c94c86",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-app/src/version_graph.rs",
+      "sha256": "5d6a4df80bb091f891de5c20b9ebf2d5b70184295aa2af5f039336ea7489ca25",
+      "local": "src/native_app/version_graph.rs",
+      "local_sha256": "431a329de1a8b2013315ecf620727b07d51ca35d52290881dc18cd35842d068c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/window.rs",
+      "sha256": "db6abde062ee11cd38aae2f4bf172968922ab30c0c5ce6fd3fff30fa269a5da6",
+      "local": "src/native_app/window.rs",
+      "local_sha256": "c39c842e7371f835b57dde0815bcbc664592abc36f3dbda618f57b14a791d3aa",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-app/src/window_icon.rs",
+      "sha256": "e4dbe89cd473da53fb1450e9f19d3615d72954a6b5ae92471e5227cca4216fea",
+      "local": "src/native_app/window_icon.rs",
+      "local_sha256": "e4dbe89cd473da53fb1450e9f19d3615d72954a6b5ae92471e5227cca4216fea",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-archive/src/lib.rs",
+      "sha256": "299efdcd95c8a81ff52ba753ee1669b916d329a99b10537d583ace803985a451",
+      "local": "src/native_archive/mod.rs",
+      "local_sha256": "a6fd01d90efe83e63f420057b63339fc527c39942483981a5de28bdbd1178c35",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-archive/src/localized.rs",
+      "sha256": "55e0c05d3d92fa6ce97e972902e4fefe7219acaa8a19c0903dd4438fff781293",
+      "local": "src/native_archive/localized.rs",
+      "local_sha256": "55e0c05d3d92fa6ce97e972902e4fefe7219acaa8a19c0903dd4438fff781293",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-audio/src/lib.rs",
+      "sha256": "916699ccbc619a687410fbb2589bd741d27a5c7d7ce75f8817b199be70608e2d",
+      "local": "src/native_audio/mod.rs",
+      "local_sha256": "48f54b8f4edeac81d7e7e7246bf1eb7b60edbe30f050f789829658125fd5276d",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-audio/src/mobile_output.rs",
+      "sha256": "5836529044cc294b27d79ad8943a10c25a944642920c9f804a1563a369c816e7",
+      "local": "src/native_audio/mobile_output.rs",
+      "local_sha256": "5836529044cc294b27d79ad8943a10c25a944642920c9f804a1563a369c816e7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-audio/src/pump.rs",
+      "sha256": "87a6a01e68b656362600e61da2b89a303e9c4441797a8a1ff813a2cb512c4d01",
+      "local": "src/native_audio/pump.rs",
+      "local_sha256": "87a6a01e68b656362600e61da2b89a303e9c4441797a8a1ff813a2cb512c4d01",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-audio/src/resample.rs",
+      "sha256": "46561293974e9b999e1f185358c2a1e3fd6be03823120681116d78ff8e82923b",
+      "local": "src/native_audio/resample.rs",
+      "local_sha256": "46561293974e9b999e1f185358c2a1e3fd6be03823120681116d78ff8e82923b",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-audio/src/streamed.rs",
+      "sha256": "3d8451799549001c95f311ca565867cec67110fdedabdafe73fadc068deda14e",
+      "local": "src/native_audio/streamed.rs",
+      "local_sha256": "95d9cff0940b1529d3a87b4154537fe5e6f3db7910ac50cddda0ec674347e3c1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-audio/src/wave_master.rs",
+      "local": "src/native_audio/wave_master.rs",
+      "host_changes": true,
+      "sha256": "00f5aa7f41b1f30032850595bacc01aa8c8b11484066bdb4dc007541cd17b6a9",
+      "local_sha256": "852a302455f22977eb820a8e9255e125a1b4030bc78404b18a04f41dd9e90167"
+    },
+    {
+      "source": "crates/ethornell-core/src/clock.rs",
+      "sha256": "3df0af878b2472d2fec9d1eb21e75475aff5ebd86ddc40031c963743b6738a61",
+      "local": "src/native_core/clock.rs",
+      "local_sha256": "3df0af878b2472d2fec9d1eb21e75475aff5ebd86ddc40031c963743b6738a61",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-core/src/lib.rs",
+      "sha256": "bb75ca82f8f8d5453c1331fb4b86efaa785eaa899e9b0bb3d6174947545c4c4c",
+      "local": "src/native_core/mod.rs",
+      "local_sha256": "d875f6138ccce6293c5b99236aee6b9a8e12bdf36d7e73c2133bb8322375de4c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/cbg.rs",
+      "sha256": "13e08df571b3395d1ea70119bba094adede679c084d822cc95c30e8b58771597",
+      "local": "src/native_image/cbg.rs",
+      "local_sha256": "052dbe3b8ba3538f71b8c0445c297bea27d45f592b7100c3c040917db1936e69",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/cbg/bf_movie.rs",
+      "sha256": "1a0bd64a385c35678988d1d3595d39c0e46aace5e05506493bef7c5622db5012",
+      "local": "src/native_image/cbg/bf_movie.rs",
+      "local_sha256": "df67818d5d7fd4a85af108a55f2f1fe40d4225a381144afe347fe0e0d83b69aa",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/cbg/mt.rs",
+      "sha256": "939c64601a410515a4e9eaab9463f55b4ca248376ff7faf56e17288f058dc24a",
+      "local": "src/native_image/cbg/mt.rs",
+      "local_sha256": "c064662c15c9dcd4786b10d3726f47ee3d2e586e07008a0663ecee82134debee",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/cbg/vita_idct.rs",
+      "sha256": "8ba79a43d9d49c677ec192356bc41057e6707bcfcb3602cf84ac4570bb93fd08",
+      "local": "src/native_image/cbg/vita_idct.rs",
+      "local_sha256": "8ba79a43d9d49c677ec192356bc41057e6707bcfcb3602cf84ac4570bb93fd08",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/cbg2_encode.rs",
+      "sha256": "777b2da9d707ff7868517c92ffa98582ad22d46401f024dc29e71f030b6e88ea",
+      "local": "src/native_image/cbg2_encode.rs",
+      "local_sha256": "c3d9337debdfb914fdcfaa8c76af4909599fd8b831d65aa57dfff0210b8dff0d",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/cbg_encode.rs",
+      "sha256": "0d30681b26c0f6f443d40030a7fe67c65e967299b757599241cf958cfd7ba69b",
+      "local": "src/native_image/cbg_encode.rs",
+      "local_sha256": "20c90a5a7dc4d86e2dea6729d36ce7d0393d15fd981903a3a3b5ca5c3c148fcd",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-image/src/lib.rs",
+      "sha256": "cdb439e929c7716f02bdfcee54db99ce37a257ca235baf6f8d3b06acd86c9f32",
+      "local": "src/native_image/mod.rs",
+      "local_sha256": "63b6dfdc3820f381955e44fbabeea4e241f07ccf76a318ea3100d4d594d1f2b7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-render/src/font.rs",
+      "sha256": "c9bcf271477a3151df35d366bca14513e7c151712981ed6a75ff718067b0c6a3",
+      "local": "src/native_render/font.rs",
+      "local_sha256": "015f9e5d98386770d5fff587b67f789e737b2defa7ec34456114d65837c2c8a0",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-render/src/font_fallback.rs",
+      "sha256": "f029fe9855b48a544d0311cc238e4f618e6adc6f690b22d32ae2a482dd3a0f5d",
+      "local": "src/native_render/font_fallback.rs",
+      "local_sha256": "1521444355edfcbd44832b1ceae8d164122045450d5e2eda2e6fff4761dc0a53",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-render/src/ios_font.rs",
+      "sha256": "cd48998ae2eccc0416fb7f920b61cdd9198e596984e273c86b73c0c698e7c1b1",
+      "local": "src/native_render/ios_font.rs",
+      "local_sha256": "b7347743d752b8aef04c9ef77d08399667396b5ccd9425d6a523b03f5f7e93c1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-render/src/lib.rs",
+      "sha256": "233a1d1c7c9b02efd7896535c8cb837c2e4af5c47361820567f0aacfdd492f93",
+      "local": "src/native_render/mod.rs",
+      "local_sha256": "233a1d1c7c9b02efd7896535c8cb837c2e4af5c47361820567f0aacfdd492f93",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-render/src/native_gpu.rs",
+      "sha256": "73a220bf19cb07882c027c7101c2bfe4ee708c3efefe94644b8c409d53c727ac",
+      "local": "src/native_render/native_gpu.rs",
+      "local_sha256": "49fe6d457e9f92a9c46ba2657da5f2cb961395c9a01766b6ae19c7d2a4406597",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-render/src/shared.rs",
+      "sha256": "9fb6c4d187da041f910c4191268cbffdcb09b61103b6450385995b86dddf245a",
+      "local": "src/native_render/shared.rs",
+      "local_sha256": "c329aee88f6d82abb125d687dbdfd5ccbdca6ca8ccb0232579b828ae9351b1a7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-render/src/wgpu_renderer.rs",
+      "sha256": "d7bedf950b1136c540045d9f171699b09374a0caf788d90ea1162569458cd6c0",
+      "local": "src/native_render/wgpu_renderer.rs",
+      "local_sha256": "28c2000b89d0768f0d930b88769557ae5f801bd6b5bb6dc0118a9d22301e2acd",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-script/src/bcs.rs",
+      "sha256": "7b39db497da5eb7df1760a84c40c0aa56634bf3c374f512179d7bd2243372250",
+      "local": "src/native_script/bcs.rs",
+      "local_sha256": "8924a03b1b33f9a2c7fbe5e2bc00111433cb1971c443eb5df6d33ccbd696e325",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-script/src/calls.rs",
+      "sha256": "06710dca43ead2206a4dce3434374ebb7c39e353b91e9ece590a9e7e37160e09",
+      "local": "src/native_script/calls.rs",
+      "local_sha256": "19d72d82e78345740dc485adb8cef5fa26600533ac305f9c69173d19f5c7e3a1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-script/src/decompile.rs",
+      "sha256": "7baccc48efa0d16b9843f2f36ab9285b7a9c15ca939ff0600c50d27e9eedab89",
+      "local": "src/native_script/decompile.rs",
+      "local_sha256": "7a128800db4e9e617299e333b759201e9c93fd33525be255d51553bd469bb608",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-script/src/lib.rs",
+      "sha256": "2ed4f7a398390d45859a9f5ef3bf00ba593041a6fc9c7d8d08bc9484c742ef8f",
+      "local": "src/native_script/mod.rs",
+      "local_sha256": "062118e65a2c0bf8793c761970371bafd5b52a6ae589f1aaa0eb8c65c45f77d2",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-script/src/native_abi.rs",
+      "sha256": "0297fd5882e163c1bf67736f08932a41fa44c26b0a16c78fd41a48272dfb45b8",
+      "local": "src/native_script/native_abi.rs",
+      "local_sha256": "8f5f5a64d7397860bd79d380fe69e95bf088bd8a2b127f8e3cf6ed36c610f0cc",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-script/src/native_contract_reference.rs",
+      "sha256": "a9ecdc74c9236e7248aacd44c34de255655776786e364d63e26c058e07b82f50",
+      "local": "src/native_script/native_contract_reference.rs",
+      "local_sha256": "a5e254f31392c7d4384a2c0875505dd81648ca242a06828df2a885b63906f0cb",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-script/src/vm_opcode.rs",
+      "sha256": "b3ae68f03a8e7e349992904b5122b74bbac7c8763ae683184b5b493defcd1287",
+      "local": "src/native_script/vm_opcode.rs",
+      "local_sha256": "ba5ba70bd1fb4ff498fc9a1e6f2d722f3a606f2ae0dea056732a9fea19a1de84",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/async_program.rs",
+      "sha256": "f9b7b7fa66fa45f1bc0b8182062083751211eea7cf3321032f9b33c7cc79bcce",
+      "local": "src/native_vm/async_program.rs",
+      "local_sha256": "4a7db45742cb11d05a9b2c13e572cf44157289af5c8a03a4629748f44c90da29",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/child_thread.rs",
+      "sha256": "b8f9e6e5ee7d2080d438f2e33d84e151eb92a0dd93c2911c2c0551ec555f1eab",
+      "local": "src/native_vm/child_thread.rs",
+      "local_sha256": "cede5de76c151834bcbba4648c77706522eb19f6b648f578ddb849ad62441cb1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/compact_bp.rs",
+      "sha256": "9086ac4c40b47b7e239e7c06c1c3579af5c0a522cadbf41f76f4d23d6671b6a1",
+      "local": "src/native_vm/compact_bp.rs",
+      "local_sha256": "fd06e26d2fea4af60cc1f2f8553ea5c09e051545505eefe22fd1cd0b34f0ba81",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/cpu_record.rs",
+      "sha256": "f5b6e24d224be4987643bc8b3d9908dcb407c6a15dfef681098ecdb7a840e332",
+      "local": "src/native_vm/cpu_record.rs",
+      "local_sha256": "8255bd4c9db322ba72a824f34e5ca55cbfec1d4d8825ef952ac001dbbe1c15f9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/debug.rs",
+      "sha256": "bd90d75ec35a0644e1bc455d8d70d7819573d5979aefdb3aff3fbac8e9304c13",
+      "local": "src/native_vm/debug.rs",
+      "local_sha256": "9e8a5a5fc9b0d93e2a1a4254e75f95e683598a7a579474098f1dbc2cd2241cd7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/extended_opcodes.rs",
+      "sha256": "9e30e0ff6a56f1772ed1e03e18a65f4782b21ce52dfaa11b36b912d2bc1424e7",
+      "local": "src/native_vm/extended_opcodes.rs",
+      "local_sha256": "8e9ba8cf1ea01c7661586d3cadab4007de82a5c26d7a3b4a72757b5ee4393ea1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/fused_bp.rs",
+      "sha256": "96b6c287ca672dff53ff4ef1e8b4d83537069ce1b75e6c6ab2c9f4e75157e6ef",
+      "local": "src/native_vm/fused_bp.rs",
+      "local_sha256": "078a142c3414837cdc963f50827114e961eedb672afc46fc0470e03ec7ee2e89",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/host_request.rs",
+      "sha256": "845c82d5e718a960b8da5f1049ae336aac047c95ae91f7448e764137998a383d",
+      "local": "src/native_vm/host_request.rs",
+      "local_sha256": "1e03f882bf53c148994c4cec6da109ec1b181e0c28834c43f8289156767a6e0e",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/input.rs",
+      "sha256": "4b9adc6dc5fce2f86c39db5440ba3db1d6064d231b8961bb0a7f1db0fff91a80",
+      "local": "src/native_vm/input.rs",
+      "local_sha256": "3786579b72f2839589ad30ccd63f95abeb1a9d235cfa1eade8b3ae95ca8f6da7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/lib.rs",
+      "sha256": "1d7a3c35ba1004bf9f43e8403caa47d49ab15616db8c6720762f88dc7d0bf79b",
+      "local": "src/native_vm/mod.rs",
+      "local_sha256": "3b7ca064ae77592d4fd1d9dc9e8cce3acf43b2998b0b16d280cd255f77a9cfe0",
+      "host_changes": true
+    },
+    {
+      "source": "crates/ethornell-vm/src/local_window.rs",
+      "sha256": "2e2bdfd8c21cd0608967b17e90a22b190eedbfc68e28b69d4f446f62b1d7aad6",
+      "local": "src/native_vm/local_window.rs",
+      "local_sha256": "7dfa42665e6acc8cab75f917e81f8eed18216f1809705f31671abca129c0bb2b",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/grid.rs",
+      "sha256": "0b11f7c3bf862ab8d3a0b0f813e1d85bb43bb5b0efb93b5010d2124041583cb0",
+      "local": "src/native_vm/logic/grid.rs",
+      "local_sha256": "0b11f7c3bf862ab8d3a0b0f813e1d85bb43bb5b0efb93b5010d2124041583cb0",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/mod.rs",
+      "sha256": "9e64c7094f60105f34b746eb07b0d0bb5f5752008c2c8d2edf4ae63c6e31f798",
+      "local": "src/native_vm/logic/mod.rs",
+      "local_sha256": "d0a3aaceb7e59606347f432eb0eb525c636baffb1ac149dbe9744564c99a1eb9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/msvc_qsort.rs",
+      "sha256": "959794117dbbad415f74b857eb3b3473ecf004e441c7f1582e3a7f8d1f8d9bfe",
+      "local": "src/native_vm/logic/msvc_qsort.rs",
+      "local_sha256": "959794117dbbad415f74b857eb3b3473ecf004e441c7f1582e3a7f8d1f8d9bfe",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/network.rs",
+      "sha256": "7679f15bd8a9aaa59ca99af011252acc7a1fb6f36f6a00b49f6654e9147f8721",
+      "local": "src/native_vm/logic/network.rs",
+      "local_sha256": "614007155e06d5f652058a9f2734d870b2c3d8ebec8ef93a0ec7109def4e8ff7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/slg.rs",
+      "sha256": "7c221e8f91871a5def7bc9dd7969a9d94045e2c2b27eafd469beb58822aec666",
+      "local": "src/native_vm/logic/slg.rs",
+      "local_sha256": "8d5d37e0b7ca03974b71c3e88f3aa96f5fad6a3070035b65ce42a54360f55a8d",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/space.rs",
+      "sha256": "06b8c292049284561497dd81ac7ff8a2297dfc481e7d8aded0a1e149e029075b",
+      "local": "src/native_vm/logic/space.rs",
+      "local_sha256": "5db78545704ca4f4ad7248c1234d1092c4659bd93450aef39120614af8afbf23",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/logic/spline.rs",
+      "sha256": "11f2d38b7be676fbc57486e6731ed16f54d6c8718c97f75be346f3403cb49fc6",
+      "local": "src/native_vm/logic/spline.rs",
+      "local_sha256": "11f2d38b7be676fbc57486e6731ed16f54d6c8718c97f75be346f3403cb49fc6",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/modern_bp.rs",
+      "sha256": "d93e3b893a845a7722c8c3379d920361844d549942db9b1307f161d985bbf723",
+      "local": "src/native_vm/modern_bp.rs",
+      "local_sha256": "7b0b7a7a4072cfffb02872b0e20afa0d51b3a778838f40a1a8d9029f655de7a0",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_buffer_format.rs",
+      "sha256": "b5b4fe31ddf03ede406255ef5b5b6a3c8dc02091cf79f81e93b8c3dfe0da8ef8",
+      "local": "src/native_vm/native_buffer_format.rs",
+      "local_sha256": "a69c4eea679a54a4bfa4a4b8c8e9af5b384be1ed197191a0f33505b5e850cc84",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_buffers.rs",
+      "sha256": "f188b1f377efc55e1ca86803b77820857bf4283eb7b3c055468f8a6d770c04e0",
+      "local": "src/native_vm/native_buffers.rs",
+      "local_sha256": "0e0b37550abb7bce9dec6e752b506e0ccdda844d2c2c2a58474e3dec474764b1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_call.rs",
+      "sha256": "88f0b12e704ae550f40aba620ca5468e1d9696facb4d16c53bb103fd607865ae",
+      "local": "src/native_vm/native_call.rs",
+      "local_sha256": "20b13e928dd354a4431567665cfc520ea68db14fe75db340bbbd54f00a27dfb9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_diagnostics.rs",
+      "sha256": "37dfb2a6cce7e586e8b5d2b8a564207191d268b458808429deb1b6ba564cfafc",
+      "local": "src/native_vm/native_diagnostics.rs",
+      "local_sha256": "3f83dc77cec95bb68058f1d3253b9cba4fe83b7d71cbb7083d66ec4c80255bed",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_extension.rs",
+      "sha256": "b29c7f9192130ba54ff91df593bfa0d0e701862c7f64f3e5457a0db44b733e7e",
+      "local": "src/native_vm/native_extension.rs",
+      "local_sha256": "1c4150e0980ee7fceb196bdf7b7779152019f26b6a4ddc538b33a71dd5eee92b",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_input.rs",
+      "sha256": "ccf8048b2e15d9d76f08da4054ba5b263101e6ae6f98a2419863f2cf4ccbcdae",
+      "local": "src/native_vm/native_input.rs",
+      "local_sha256": "ccf8048b2e15d9d76f08da4054ba5b263101e6ae6f98a2419863f2cf4ccbcdae",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_inspector.rs",
+      "sha256": "8024589ee0ff7c9203a46e646f156c537633ed924d04ccd28e43f65db2809f6f",
+      "local": "src/native_vm/native_inspector.rs",
+      "local_sha256": "4c418730b6ed40b642c4ce06d61819ac0820fd8e8eb0c09b86bf68ffe6a5a109",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_memory_guard.rs",
+      "sha256": "bd846a909e303edeaaaa89391cec00ed7c4322e4b30f8b16fa69b2211652b863",
+      "local": "src/native_vm/native_memory_guard.rs",
+      "local_sha256": "8868a09ecdacc1163fbbbcaeb8f297c4e17d7d3d657c4dafb726a65deaef374c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_motion.rs",
+      "sha256": "084f11f3e56f8e4ff1b9cafbce321f2567590d99301c1ca5dc415b4c800e77d9",
+      "local": "src/native_vm/native_motion.rs",
+      "local_sha256": "084f11f3e56f8e4ff1b9cafbce321f2567590d99301c1ca5dc415b4c800e77d9",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_ownership.rs",
+      "sha256": "169d342ec8342a60a4d673dba92802e5777626f1734df017b6695b698bbef825",
+      "local": "src/native_vm/native_ownership.rs",
+      "local_sha256": "9cb897d0c91efc552a82d95068beaada2f3eb1af32cd404a657886d633b97be8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_selection.rs",
+      "sha256": "7e0294258e281a956ffffa111540e3b04bfd17617cb13422e3d76725ebc85ab9",
+      "local": "src/native_vm/native_selection.rs",
+      "local_sha256": "b37a70aa5001a145dbdffa2f01fa740f95f578a9f1202a2ccefa164122de2c54",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_strings.rs",
+      "sha256": "acf45107bb5f49c64a472b9e4e33eb7bb330bf7f7e07566f2fd6fc3cd9d63bd8",
+      "local": "src/native_vm/native_strings.rs",
+      "local_sha256": "acf45107bb5f49c64a472b9e4e33eb7bb330bf7f7e07566f2fd6fc3cd9d63bd8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_thread.rs",
+      "sha256": "84e71af8eacd769e77cf213023013884b1f2c841373eff991d56765c0ff12807",
+      "local": "src/native_vm/native_thread.rs",
+      "local_sha256": "f3e5da4d307c3d364eb586e69c46bd2c563d6a872b475f633bd509cff638630d",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/native_version.rs",
+      "sha256": "489b1928939c77caadc1d52635191ca6b0e0d4d14428e78c91a9201de728c7d2",
+      "local": "src/native_vm/native_version.rs",
+      "local_sha256": "46700fe0a120fa94fe3a02b2a98ace088566fbc2c8971adca795bb72c5891031",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/parallel_call.rs",
+      "sha256": "987b128a99109e5a8a6377c789d8b1e77d9f033cb451eadb02ba308f09b99240",
+      "local": "src/native_vm/parallel_call.rs",
+      "local_sha256": "dfd5c31a37d46dea5675efecbadf381712b82939419dcf90bac7d12ad0169df4",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/procedure_class_map.rs",
+      "sha256": "d10163249994bbd99bcdf25a194a2e02ea59faa5f83ff070f40a8f689f366039",
+      "local": "src/native_vm/procedure_class_map.rs",
+      "local_sha256": "ade0be049fbdf10060f84a9729be314dab3d843b7a5acabd93a826bde5e24dd8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/profile.rs",
+      "sha256": "a20a55d7f89b20e19d058fd7ef873cdae72257556c2bded4c6593f6482202c34",
+      "local": "src/native_vm/profile.rs",
+      "local_sha256": "8cdcb39c25bdc0a45f78d43dabde843610fff59a6d773fcb37377e6b2a173d3a",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/program_thread.rs",
+      "sha256": "2d11f2eb228e567020163a827fd5a1868d711f31bc061ca1cd072d1a3671f245",
+      "local": "src/native_vm/program_thread.rs",
+      "local_sha256": "44050a0606edb903d2e807e3321378ca43d841cd02f6a5f0bbd64d8b67918e63",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/records.rs",
+      "sha256": "12a15d2c600f5789762befee40de9fb0bac87b07e5013b6ba7be01ec09fdc007",
+      "local": "src/native_vm/records.rs",
+      "local_sha256": "52f204112aa00745a7abf23d03071859407b0f8c0937a5565f56965e24c426b8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/resource_io.rs",
+      "sha256": "21041350f061d21459405d6fd7493c3d1781786b33d878f9f4a121dd4693131d",
+      "local": "src/native_vm/resource_io.rs",
+      "local_sha256": "36ddd75e8cd743a1ab3830a9bcd2dd2568b572d4c25a29fda30fbc7a6457894c",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/scenario.rs",
+      "sha256": "8f9a01d93c19e60ba5b0a3bf310e9129dfc240344c099c986c342aae2c9003cc",
+      "local": "src/native_vm/scenario.rs",
+      "local_sha256": "29392b31374d62ecdca40a19925b2d524696cea7c77dca49d7ed25d8b8ec18c0",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/scheduler.rs",
+      "sha256": "a378ad31dad9c1e100ce41212cbf0cbf0ac2477afbb0ccf194936b654fa1b076",
+      "local": "src/native_vm/scheduler.rs",
+      "local_sha256": "317dfcacaaabb8a712eb4f9705c8a4b4778da06266342237bac382c9560e4734",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/sentence_table.rs",
+      "sha256": "7bfee34e194267bff6d667516c896582a3e12cf755d20ebbf58ae753dc31c144",
+      "local": "src/native_vm/sentence_table.rs",
+      "local_sha256": "23003695c326ff3dbdcc8080d46103eb038e59a933c9ffcf26115a0ef64948b1",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/stream_io.rs",
+      "sha256": "84fed620121e54d02f1f4c5ab2977fe585f46a6bc6c2246bc854f8b1518d82c8",
+      "local": "src/native_vm/stream_io.rs",
+      "local_sha256": "84fed620121e54d02f1f4c5ab2977fe585f46a6bc6c2246bc854f8b1518d82c8",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/system80_state.rs",
+      "sha256": "4180ee8e1bf3cb28b19bd5d1518b5e4146ac9e7750bc9f7e5bf5c42addb1b8f3",
+      "local": "src/native_vm/system80_state.rs",
+      "local_sha256": "4180ee8e1bf3cb28b19bd5d1518b5e4146ac9e7750bc9f7e5bf5c42addb1b8f3",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/system81_state.rs",
+      "sha256": "6fe6c7fbf5ad0c29b2a393d2179f6ee6df7ad4d8ea01290c726e9f47a1a086c5",
+      "local": "src/native_vm/system81_state.rs",
+      "local_sha256": "fdbb4dc521839ada52b95f0270efac2821928c52675dd2e34a5ddb311ae7d6c6",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/target_heap.rs",
+      "sha256": "2f16a741de8af2c8ef750cffe151673d1cd6d35c53c9ce7800f4ea2890116b96",
+      "local": "src/native_vm/target_heap.rs",
+      "local_sha256": "9959cd335ebc9a0a0c90c52195df9934894cf565af646c01641522ae29633a9a",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/target_thread.rs",
+      "sha256": "50bbf9cff4da3fb2a466fca59f723ca772723fe8d1f4b5fa928fbf274363efe4",
+      "local": "src/native_vm/target_thread.rs",
+      "local_sha256": "bf1220778dd1e860a9f67c0f42d6481a59bb65a651b083aaaf8c063380fd245b",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/time.rs",
+      "sha256": "3ce88485dbb5520ef4f4ba50b85477c44dcb505dfa10a4f2cc70a7a57d5ceb78",
+      "local": "src/native_vm/time.rs",
+      "local_sha256": "3ce88485dbb5520ef4f4ba50b85477c44dcb505dfa10a4f2cc70a7a57d5ceb78",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/user_data.rs",
+      "sha256": "9d454ee8ed5651417e73716116f3bc54d119be30769127eed28cdf94ecd2fe20",
+      "local": "src/native_vm/user_data.rs",
+      "local_sha256": "6163f5c0a62bc1e5e96293b676e06c2302ce4685d3dae70e2ed8c879b3676e88",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/user_dialog.rs",
+      "sha256": "5ffda9abf2af8c21d0fa44d7846c50d3e559f07e5f211e18407fa80967022b91",
+      "local": "src/native_vm/user_dialog.rs",
+      "local_sha256": "f0617113ce8401f53155377dec8747cf2e20ad398ae1af75d964872643ae39f7",
+      "host_changes": false
+    },
+    {
+      "source": "crates/ethornell-vm/src/version_system.rs",
+      "sha256": "650636de550e36e242f16e27735f5cc08a93e4778e148fec110300198ef5bdaf",
+      "local": "src/native_vm/version_system.rs",
+      "local_sha256": "cf448c25cd281a6a8081de11c128e74f3a3657608f1407ca27e6a2554d6b3d39",
+      "host_changes": false
+    }
+  ],
+  "local_only": [
+    "src/adapter.rs",
+    "src/adapter/dialog.rs",
+    "src/console.rs",
+    "src/lib.rs",
+    "src/native_app/file_policy/cap_io.rs",
+    "src/native_audio/session.rs",
+    "src/testdata/sine-440hz-10007-frames.ogg",
+    "src/vita.rs"
+  ],
+  "network_integration": {
+    "revision": "2f8a9272a8f7ca075d82ac88fb802fa7247b3a99",
+    "changes": "Included in the complete-runtime source pin. Preserve CrySirror client-scoped network readers, Windows capability support, local user overlays and existing defaults."
+  },
+  "previous_revision": "011a4495ec29a5bc140636baa724cf6ba7de5205"
+}

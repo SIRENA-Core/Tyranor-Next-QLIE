@@ -1,0 +1,729 @@
+{
+  "research": [
+    {
+      "repository": "https://github.com/nunuhara/libsys4",
+      "commit": "b14839f23af0963abbdb17f7cac57a36fd8e9bd2",
+      "files": [
+        "src/ain.c",
+        "include/system4/ain.h",
+        "include/system4/instructions.h",
+        "src/mt19937int.c",
+        "src/instructions.c",
+        "src/string.c",
+        "src/savefile.c",
+        "include/system4/savefile.h"
+      ],
+      "license": "GPL-2.0-or-later; MT reference LGPL-2.0-or-later",
+      "credit": "Nunuhara Cabbage; format reverse engineering SLC; MT19937 Matsumoto/Nishimura"
+    },
+    {
+      "repository": "https://github.com/nunuhara/xsystem4",
+      "commit": "a85467d78eb5c7fb6e581d7fe5a6fdaec42b9ef7",
+      "license": "GPL-2.0-or-later",
+      "credit": "Nunuhara Cabbage",
+      "files": [
+        {
+          "path": "src/vm.c",
+          "sha256": "4ddc9d9abfc3eb583c91a55650a1a5c44001d81a8e1568f7a93acf479d5bd860"
+        },
+        {
+          "path": "src/heap.c",
+          "sha256": "bc0c7dd69e05fda432fcb0277b634c19dfade5d43497b1cab80227d66e1fefd6"
+        },
+        {
+          "path": "src/page.c",
+          "sha256": "a3db5e4fe4b358dc1b5c65dffe9fde89e7b348f6dace3bf088da1632037185df"
+        },
+        {
+          "path": "src/ffi.c",
+          "sha256": "b0c0f0d18fd36e1917028d6b1ee1e388efb554de97845af1ecd75b1f386ff027"
+        },
+        {
+          "path": "include/vm.h",
+          "sha256": "6077eb9886ee78c66e85693e0b3e55183105355dd7c6c751c598d315589eecb7"
+        },
+        {
+          "path": "include/vm/heap.h",
+          "sha256": "89e03ec70f84764d892627a0630a87e0a54b5be17d32f845bdb2c0cd9305947a"
+        },
+        {
+          "path": "include/vm/page.h",
+          "sha256": "e63fa7757976a84328013ee6dc70f6b5d59a75f2d947b7cf0aa1eaa780da7823"
+        },
+        {
+          "path": "src/system4.c",
+          "sha256": "b8995f7b6f5b5d14971fdc70e1b4fb999baf22d548ff63aa37c05e01929c150e"
+        },
+        {
+          "path": "src/hll/OutputLog.c",
+          "sha256": "16dc918e8a02c41fc2a3418e9d01b2ac6aedd28558433d507eb4343995fea0c6"
+        },
+        {
+          "path": "src/hll/SystemService.c",
+          "sha256": "89b2452a85167b1b30b1d342161efeb8f8e65869b2dd178a03725178a35f7b8b"
+        },
+        {
+          "path": "src/hll/InputString.c",
+          "sha256": "b2e4fc9d504f46949e69bd7d133ca1314ce6d725623659b932906e2d32aee6a3"
+        },
+        {
+          "path": "src/hll/MsgSkip.c",
+          "sha256": "19fdb1a29d80c4e4e7f090b0003633b987b2b3b20b90805594584ee4e120fb85"
+        },
+        {
+          "path": "src/hll/SACT2.c",
+          "sha256": "99ae6388dedc7adee16405e9c8920128d793a4001623b2d681f7537a55d67983"
+        },
+        {
+          "path": "include/sact.h",
+          "sha256": "4f6e6330a3c1cf4e62ec58c65d74a0040d7f72537e2c923371aad6b8e2b7012c"
+        },
+        {
+          "path": "src/sprite.c",
+          "sha256": "197eda00e469c9a65a250d5881323e49226015ab3c93859cee5ede11ec0ee644"
+        },
+        {
+          "path": "src/scene.c",
+          "sha256": "fb22bd32af3c21fcdadca0df0e735054d47fcf3a34069045b9e0c0f178acc50d"
+        },
+        {
+          "path": "src/text.c",
+          "sha256": "1ea8de64bd8e5608df18a77a67227a33ef2f1750dd7d0f4adb265db557a68c8c"
+        },
+        {
+          "path": "src/audio.c",
+          "sha256": "16b0cde1cbe04a69bedb6e52200cfeb673032b91509faf5cfccfe68d5a3d9cb6"
+        },
+        {
+          "path": "src/audio_mixer.c",
+          "sha256": "ee1b2907db00c20cd9e988cd7d38a7606c19fa77cb2b91b1d57fea57e02d5dbb"
+        },
+        {
+          "path": "src/format.c",
+          "sha256": "7f4e0e431184d10aa57553027cf673fd38cabc6bef9b1b353ca63b7010de7fd2"
+        },
+        {
+          "path": "src/hll/DrawGraph.c",
+          "sha256": "4e203ac05c7a1736d8689289252a69ef5a015f7a4378a4ee1c22d03231c2c6ae"
+        },
+        {
+          "path": "src/hll/DrawPluginManager.c",
+          "sha256": "2a7ec94e7e7fa98e472bee1a2b8afad7bd5ad90ae5611167760b702c17f21e92"
+        },
+        {
+          "path": "src/draw.c",
+          "sha256": "240ad8df8a7d381a24419fb999cf849c24c579c6b69246a4f95adfc28c10d3ea"
+        },
+        {
+          "path": "src/util.c",
+          "sha256": "d91ce2ea661cf35c46974661b47102b0cddc11d3c722b35ad147a264f222e368"
+        },
+        {
+          "path": "src/audio_meta.c",
+          "sha256": "8937c35317e2c47ceb0953fbb05e4399fc1a4b91f062c3a123f5babdfd1d8258"
+        },
+        {
+          "path": "src/hll/PlayMovie.c",
+          "sha256": "36ce9b89a67e83f5ab1693d21965c97c5db15cf29f811a6b0a0c5f35c1271c26"
+        },
+        {
+          "path": "src/movie_ffmpeg.c",
+          "sha256": "f6de14b5c8da1ff08541c2ef392db784bd9ce05dbb8c4bba4dddd2e9d62abfa8",
+          "credit": "Copyright2022/2023 kichikuou, GPL-2.0-or-later",
+          "review": "Complete source read for policy/capability audit; not imported as renderer/decoder"
+        },
+        {
+          "path": "src/movie_plmpeg.c",
+          "sha256": "771722dae8b275a76521be216777e5f17b8ead99e179a49e026a70f64c5e0a90",
+          "credit": "Copyright2022/2023 kichikuou, GPL-2.0-or-later",
+          "review": "Complete source read for policy/capability audit; not imported as renderer/decoder"
+        },
+        {
+          "path": "src/hll/DrawMovie.c",
+          "sha256": "fa05cb1154b5db9b6b575cae48780287f160f8b3eff8d3b4910ff5d20ff89c63",
+          "credit": "Copyright2022/2023 kichikuou, GPL-2.0-or-later",
+          "review": "Complete source read for policy/capability audit; not imported as renderer/decoder"
+        },
+        {
+          "path": "include/movie.h",
+          "sha256": "3e9810460229cc3f2d2e940f0e5f05a1b077eac9d6d4784b5c5ae39b02edd20d",
+          "credit": "Copyright2022/2023 kichikuou, GPL-2.0-or-later",
+          "review": "Complete source read for policy/capability audit; not imported as renderer/decoder"
+        },
+        {
+          "path": "src/video.c",
+          "sha256": "751edffd67576aec4d09b2d762b74c93282eb5155f63b6ae7beadcaa647a087f",
+          "credit": "Nunuhara Cabbage; Fumihiko Murata, GPL-2.0-or-later",
+          "review": "Complete source read; only stored-pixel/query policy used, no GL/SDL renderer imported"
+        },
+        {
+          "path": "shaders/copy.f.glsl",
+          "sha256": "81eb53ca9e18ffb9e225ee733dab9cd5a0945251551465af3f1f20feeeb0020b"
+        },
+        {
+          "path": "shaders/blend_amap_color.f.glsl",
+          "sha256": "2dddee5848d3dda6d59ff0621fe8102244650108a53b1fce9e3ce504d0ab6028"
+        },
+        {
+          "path": "shaders/blend_amap_alpha_bright.f.glsl",
+          "sha256": "205cf6ef1607a917a315eab7789514472a6fcd49c60798e9ebc48fe03489b805"
+        },
+        {
+          "path": "shaders/blend_use_amap_color.f.glsl",
+          "sha256": "9582aad2aa0b898bb93be2be753cdd323fd093dac5e49aa5b1557f5df8e0eaae"
+        },
+        {
+          "path": "shaders/amap_saturate.f.glsl",
+          "sha256": "342ed33b9a0269533d00ef0851dd0bfc62f55f6b779bc903c5a8edd66c951eb3"
+        },
+        {
+          "path": "shaders/fill_amap_over_border.f.glsl",
+          "sha256": "b734cf3137fea8a1da5492e89efc1d6cacde57affafd9e1ea1bf49bf92a1145e"
+        },
+        {
+          "path": "shaders/fill_amap_under_border.f.glsl",
+          "sha256": "6aa01ef019172bd0003aa3b4e907b29608e0e487f3393133bda48848b34c39bd"
+        },
+        {
+          "path": "shaders/copy_use_amap_under.f.glsl",
+          "sha256": "d32770cd5db4144c13c867f40ff140bdaf49461f694301ea7050468dee3d0deb"
+        },
+        {
+          "path": "shaders/copy_use_amap_border.f.glsl",
+          "sha256": "695107de96ca9875d2523481c5fc4c68eff38678289a1592a6a88fd205dcc784"
+        }
+      ]
+    }
+  ],
+  "scope": "First-class safe Rust AIN v5 VM/heap, native configuration and bounded worker execution, with thin shared host mappings. Shared image metadata/pixel publication, byte-text, MT state and input receipts do not host another engine. Full HLL/title/gameplay, original saves and serialized native snapshots remain unsupported.",
+  "ownership": {
+    "native": [
+      "AIN encoding, operands and byte PCs",
+      "i32/f32 bit values, heap slot identity/reference count/sequence and typed pages",
+      "native calls, argument transfer, variable references, constructor/destructor continuation",
+      "reviewed OutputLog.dll absent Windows debug-interface policy",
+      "SACT2 main-surface number and logical canvas metadata; repeated-init and typed HLL completion",
+      "S_MOD native value kinds, argument ownership and original string-slot release policy",
+      "Original Math RNG/table instance lifetime and typed call/return policy; all random-word generation uses shared Resource MT kernel",
+      "Native message/function/scenario metadata and resumable call-frame policy; no text layout in MSG",
+      "Native peek lock depth, explicit Peek and clearable input flags; shared input receipt storage",
+      "DrawPluginManager exact native loaded-name state and six DrawGraph channel operations translated to shared Image jobs/resources/retained Layers",
+      "Native save-root alias and filename policy, file-existence return/owned-string policy; case lookup and storage IO use shared capabilities/workers",
+      "Reviewed 2004 MsgSkip message-bit order, UseFlag and exact DWORD-count save format; initialization/lifecycle atomic-write waits do not substitute for original VM saves",
+      "scene.c complete three background setters map native numbered CG/clear colour/RGB sprite snapshot policy onto engine Layer/Image workers; no private renderer",
+      "A_SORT/A_SORT_MEM stable original key/tie/argument-copy/refcount policy with resumable AIN callback continuations on VM worker; scoped heap identity/layout checks",
+      "DG_* complete sixteen-opcode source family: weak delegate triples/object generation, native ordered collection operations and resumable original AIN callbacks; no host-language executable pointers"
+    ],
+    "shared": [
+      "crysirror-resource legacy MT19937-1998 envelope decode and capability read_all",
+      "crysirror-tasks bounded worker ownership/admission/cancellation/completion",
+      "crysirror-core client storage and HostServices.now_ms; VmYield deadline",
+      "crysirror-scene Canvas/Layer transactional main resource and background state",
+      "crysirror-core scoped FontLibrary/TextMeasurement and ChannelAudio readiness",
+      "crysirror-text::format bounded first-compatible byte formatting independent of VM and fonts",
+      "crysirror-text-legacy GPL2+ bounded byte-character/numeric profiles; native stack/lifetime policy stays in vm/strings.rs",
+      "crysirror-resource::legacy_stream::Mt19937_1998 Clone stateful word stream; original Math seed/table policy stays native",
+      "crysirror-core scoped CivilTime query for real host-time random seed, distinct from engine now_ms",
+      "Core ImageEncodingInfo query through shared registry/header parser and bounded Resource workers; typed NotFound and exact source fingerprint",
+      "Scoped shared ImageProcess/immutable ImageResource publication and retained Layers for native CG; no private raster storage",
+      "Core InputBuffer bounded receipts and InputObservation; VM keeps only native delivery/lock/clear policy",
+      "Core ImageCompositeMath::CopyAlpha and Image PixelMath::CopyAlpha; shared Runtime composite worker clipping/cancellation/owner checks",
+      "Resource capability_lookup case-insensitive bounded lookup and Core scoped storage metadata/read/atomic write; native save records remain adapter policy",
+      "Core integer_fields MSB-to-logical-bit addressing; no private generic bit-array algorithm"
+    ],
+    "not_imported": [
+      "xsystem4 C runtime or FFI engine",
+      "renderer, SDL/window loop, fonts/text layout",
+      "image/effect/audio kernels",
+      "xsystem4 private logs/buffers/save stubs"
+    ]
+  },
+  "static_abi_evidence": {
+    "module": "owner-installed OutputLog.dll",
+    "sha256": "8c023f38776994db5c7cc36a5ce409b433efc251a879fcf832b607b62fee04c8",
+    "bytes": 33280,
+    "exports_rva": {
+      "Create": "0x1000",
+      "Output": "0x1070",
+      "Clear": "0x10a0",
+      "Save": "0x10c0",
+      "EnableAutoSave": "0x10f0",
+      "DisableAutoSave": "0x1120"
+    },
+    "condition": "Create first calls GetModuleHandleA(\"DPLogViewer.ade\"), then GetProcAddress(\"GetInterface\") and GUID interface lookup. Absent loaded module/interface returns -1 at VA0x10001056. Native host provides no such Windows module. No original code is executed.",
+    "proof_limits": "DLL hash guard restricts this branch to reviewed ABI. Connected interface/native logging resources are unsupported; no arbitrary DLL or unknown export can silently succeed."
+  },
+  "sact_profile": {
+    "logical_canvas": "explicit Config.canvas from original view configuration, never DisplayInfo physical pixels",
+    "fonts": "explicit Gothic/Mincho aliases must already be published by shared font jobs; portable aliases do not claim original Windows font import",
+    "audio": "existing shared device-free channel service; no original SDL mixer or fake prepared voice",
+    "init": "original main surface -1, opaque black, hidden; original same-engine repeat returns1 without reinitialization",
+    "reviewed_owner_view": [
+      800,
+      600
+    ],
+    "sprites": "Native properties use retained shared Layers; CG file/numbered sources use shared encoded metrics, fingerprint-coupled pixel processing and ImageResource publication. Exact native RGB-only blends, manual frame-publication fence and full text/effects/audio remain unsupported.",
+    "input": "Shared bounded InputBuffer receipts with native nested lock/force-Peek delivery and clearable flags; real pointer/focus observations. Owner-boundary delivery is not exact original32-op host callback cadence."
+  },
+  "string_format_profile": {
+    "shared_api": "crysirror_text::format::format_one_bytes",
+    "native_types": [
+      2,
+      4,
+      48,
+      56
+    ],
+    "conversions": [
+      "%d",
+      "%s"
+    ],
+    "encoding": "ASCII syntax, surrounding and string payload bytes unchanged; width counts encoded bytes",
+    "bounds": "template/output <=1MiB, numeric width/precision <=510; unknown syntax, unimplemented compatible conversion and template NUL fail before VM mutation",
+    "unsupported": [
+      "float",
+      "fullwidth D/F",
+      "character c",
+      "boolean b"
+    ],
+    "value_nul": "%s uses val->size and string_append memcpy, preserving embedded NUL; it is not strlen",
+    "precision": "integer and string precision parsed but ignored; string zero-pad ignored"
+  },
+  "native_configuration_reference": {
+    "repository": "https://github.com/nunuhara/libsys4",
+    "commit": "b14839f23af0963abbdb17f7cac57a36fd8e9bd2",
+    "license": "GPL-2.0-or-later",
+    "files": [
+      {
+        "path": "src/ini.c",
+        "sha256": "3bccbf21a6824061e149280fec79224a413937e63bb8bb75500b73a379f5c66d"
+      },
+      {
+        "path": "src/ini_lexer.l",
+        "sha256": "5b30889c8ab719b7c71ba134b5ad269a7bc0eb82ef6222ff3ffe15c1fd09402d"
+      },
+      {
+        "path": "src/ini_parser.y",
+        "sha256": "72a2679fdc84d1913bf5936e36e6ed4a5015cb52b17d438c4e17022bfc2581db"
+      }
+    ]
+  },
+  "shared_resources": {
+    "ald": "crysirror_formats_arc::ald_catalog, src/ald_catalog.NOTICE; native class/one-based ID->VFS mount path remains here",
+    "qnt": "shared formats-arc images_a codec, libsys4 qnt.c header reference; no private decoder in System4",
+    "byte_text": "crysirror-text-legacy; preserved libsys4 string.c/utfsjis.c notices and pins in its SOURCE.json"
+  },
+  "validation_latest": {
+    "ordinary_previous": "System4 nine ordinary targets60passed5ignored; system4-final-native-modules.log. Before later private control/events/function additions.",
+    "control_events": "Native lock/input library13/13 and Input2/2; VM35/1. Worker regression now uses actual Runtime pre-first-frame InputObservation NotFound and provided VmAdapter input, without fabricating pointer/focus.",
+    "functions": "Full ordinary release77passed5ignored/11targets; functions6,find7,VM35/1,lib13, system4-functions-find-final.log. Final startup/callback guards separately passed43/3:find7,VM35/1,sact1/2, system4-final-scoped-guards.log.",
+    "byte_text": "6passed0ignored; system4-text-legacy-tests.log",
+    "shared_metadata": "image135pass2ignored; QNT native5pass0ignored; final runtime changing-length source1pass and freshly compiled integration2pass. system4-image-encoding-final{,-integration}.log.",
+    "actual_owner": "Frozen e0abb3dad2f1c62bdb75dd1fdfdb32e4ee8956f8f01accfcbb88b1961a94c883:435187instructions,pc0x15bde,WP_SET_COLOR,main=true; real MsgSkip.Init92120messages and fatal-path atomic flag-write committed. Next SACT2.SetWP(int10)->int10 retained. Explicit1passed0ignored/0.53s; no title/render/gameplay acceptance.",
+    "owner_logo_qnt": "Frozen formats762cd1... explicit1pass0ignored,37originalQNT/version2/11220069decodedpixels; no animation/render/title claim.",
+    "failed_owner": "Earlier frozen760b0c... failed before bootstrap: new optional input observation propagated genuine NotFound. Corrected startup boundary, retained failed artifact/log and ordinary regression, then explicit final owner rerun above.",
+    "python": "201/201 tooling tests; final QNT ledger16/16 after metadata evidence update.",
+    "native_draw": "release lib17passed0ignored, sact1passed2ignored, sprites2passed0ignored; system4-draw-channel-{family,owner-build}.log. Six native channel operations verified independently through actual engine Image resources/retained Layers; no private compositor.",
+    "actual_owner_previous": "Frozen e4201dab468a4da47071b76c1c134a2644f9421f3d895b5918c868177414a301:435060instructions,pc0x1167e,SACT_MSG_SKIP_INIT,main=true; actual DrawPluginManager.Load committed with loaded DrawGraph binding. Next System12 GetSaveFolderName retained. Explicit1passed0ignored/0.56s; before newer NativeFiles/MsgSkip source, no title/render/gameplay acceptance.",
+    "native_files": "release library20passed0ignored after three NativeFiles tests; system4-native-files-module.log. Actual metadata/list calls run off owner thread, no file payloads read; case/save alias/fallback/owned-name/foreign/traversal behavior tested.",
+    "native_msgskip": "release library26passed0ignored, system4-native-msgskip-final.log. Six MsgSkip tests cover MSB padding/UseFlag, repeat Init/corrupt-save reset, readonly install fallback, normal halt, close during native Sleep and fatal unsupported HLL; writes settle before halt/error. First authored fixture used invalid layout rejected before bootstrap (25pass1fail); corrected valid unknown-HLL fixture only, no production validation relaxation. Original owner e0abb3... explicitly1passed0ignored/0.53s,435187instructions/92120messages, retained later SetWP.",
+    "msgskip_scoped_regression": "release VM35passed1ignored and sact1passed2ignored; system4-native-msgskip-owner-build.log",
+    "scene_and_sort": "release combined82passed3ignored:lib30,find7,sort9,sact1/2,VM35/1; system4-native-scene-sort-final.log. Final narrowed comparator-type guards/member-string/cancellation/heap-slot-reuse suite11passed0ignored, system4-native-array-sort-guards.log. No newer original owner or Desktop build.",
+    "python_latest": "Bundled runtime Python201tests OK(1skip), system4-audio-seek-python.log. Prior default XcodePython3.9 import errors remain historical failures.",
+    "audio_public_batch": "Common Audio55/55 + public Engine13/13 in earlier shared-gain batch; subsequent retained-seek regression96passed2ignored above. Native Sound/Music stream actor remains unregistered; complete SystemService8 mixer family is routed but awaits new owncrate compilation/behavior validation.",
+    "audio_metadata": "Shared BGI/WAI3passed1ignored; original explicit1/1 with44Music/2219Wave, frozen77798a33..., target/verification/system4-audio-metadata/owner.log; no native audio/title claim.",
+    "audio_channel_seek": "Shared Audio/Runtime/Engine release check passed; final Audio lib41passed2ignored plus8targets55passed0ignored,96passed2ignored total, system4-channel-seek-audio-regressions.log. Root96018 public audio_loops3/3 includes scoped retained seek. Joint API f52fcaec3a9ab322 actual no-bless8+coverage1 passed; subsequent audio replacement source is newer and not covered by these results.",
+    "system_mixer": "release System4 runtime lib34passed0ignored in Root96018, whole combined87passed1ignored. No original title/render result.",
+    "prepared_audio_replacement": "New shared Audio standalone9/9 and final Audio+Tasks release118passed2ignored (Audio library50/2ignored+integration55, Tasks lib7+operations6), system4-audio-replacement/regressions.log. Actual worker WAVE decode/seek/prewarm, budget lease retirement, scope/reset/perclient generations, preflight rollback, late-invalid/capacity, peer PCM and reverb-history bit-exact oracles. Core/Runtime restore wrapper and updated API fingerprint are still owned by NNN/pending; this is not original save or native Alice stream completion.",
+    "resident_pixels": "Core2/2 and NativeDraw6/6 release actual passed, no ignored; System4+Engine check success. Primitive and original wrapper policy validated independently of game. No new title/desktop result.",
+    "normalized_draw": "Actual311passed5ignored final; see normalized_draw_profile. No new game acceptance."
+  },
+  "native_control_abi": {
+    "module": "owner-installed Sys42VM.dll, inspected only as static data; no module execution or redistribution",
+    "sha256": "9cac2159e84392b08fb6b1d785b6acea798fa77271db7012ec7c02f706251e33",
+    "peek": "VA10024690 syscall dispatcher calls CVMPeekLock vtable1005680c slots1003dda0/1003ddb0, returns ++depth / max(--depth,0). Actual EAX result pushed, not fixed1.",
+    "host_gate": "10014510 host callback at32-op cadence and10028150 after-HLL gate only when counter<=0; new adapter uses genuine shared input receipts at async owner boundaries and explicit Peek/Update. Exact callback cadence/presentation fence remains incomplete.",
+    "scenario": "10027100 CALLONJUMP uses declared OJMP resolver with one string argument, or leaves operands unchanged when index<0. 10026ec0 SJUMP consumes string name, unwinds old frames and checks a label target. This differs from publicly marked guessed preallocated-page branch; no copied guess is used for tagged native profile.",
+    "message": "10023fc0 MSG validates three args, reverse temporary vector transfers original id/count/string to local0/1/2.",
+    "proof": "Private ignored target/verification/system4-ida; static provenance does not count as runtime behavior."
+  },
+  "native_module_gaps": [
+    "Full HLL/gameplay/original-file interoperability and native Reset behavior acceptance remain unverified; compilation/source registration are not behavior parity.",
+    "Actual AliceLogo2 four-season animation and its complete original graphics/audio helpers remain incomplete; original public Init-success/Run-warning stubs are not used.",
+    "SACT CSV, remaining native graphics/effect/transformed/filter families, optional audio data interfaces and platform persistence/menu variants still require complete source consumers.",
+    "Confirm2 protection/resource policy is unresolved: no copied key literal, unconditional success or unknown protection bypass.",
+    "Unknown original TODO/X-family metadata opcodes remain visibly unsupported; untagged scenario ABI guessing is not adopted. Array sort keeps a bounded deterministic stable merge profile rather than claiming historical platform qsort equal-key order.",
+    "Exact native host callback/presentation cadence and VM/resource ownership edge profiles remain bounded explicit limitations."
+  ],
+  "draw_plugin_manager_abi": {
+    "module": "owner-installed DrawPluginManager.dll; static data inspection only, not executed or distributed",
+    "sha256": "b24a69e6ba6e7f07e683106932cb356063841ba9a2538a509f79bf8711eea698",
+    "bytes": 65536,
+    "exports_rva": {
+      "CreateInterface": "0x2e50",
+      "Load": "0x2ea0",
+      "IsLoad": "0x2ec0"
+    },
+    "load_helper_va": "0x10001380",
+    "isload_helper_va": "0x100012a0",
+    "observed_policy": "Exact case-sensitive stored C-name comparison. Repeated Load of the same name returns0. First Load requires GetModuleHandleA, CreateInterface, non-null draw interface and replay of existing property bindings before publishing a loaded entry and returning1. IsLoad queries that actual table.",
+    "reimplementation_boundary": "Native builtin mapping binds the real client-scoped engine Image interface before publishing a loaded name. Exact same-name repeat Load returns0; IsLoad queries that table. Six bounded copy/fill RGB/alpha/RGBA exports execute shared Image workers and publish immutable engine resources plus Layers before void ACK; remaining exports, unknown plugins and alpha-less destinations explicitly fail. Public fixed-success macros are not adopted.",
+    "private_evidence": "Ignored target/verification/system4-ida/plugin-*.c, inspect_plugin.py; IDA database closed and process exited."
+  },
+  "msgskip_abi": {
+    "module": "owner-installed 2004 MsgSkip.dll; inspected only as static data, never executed or redistributed",
+    "sha256": "89f56adb771f8066fc38dde0fe8d991aaa49f9c54eced0e32254f738aa4ed78b",
+    "bytes": 53248,
+    "exports_rva": {
+      "Init": "0x19c0",
+      "UseFlag": "0x19cf",
+      "SetEnable": "0x19de",
+      "SetState": "0x19ed",
+      "SetFlag": "0x19fc",
+      "GetEnable": "0x1a0b",
+      "GetState": "0x1a15",
+      "GetFlag": "0x1a1f",
+      "GetNumofMsg": "0x1a2e",
+      "GetNumofFlag": "0x1a38"
+    },
+    "helpers": {
+      "constructor": "0x100015f6",
+      "destructor": "0x10001638",
+      "Init": "0x1000169d",
+      "UseFlag": "0x1000180e",
+      "SetFlag": "0x1000188c",
+      "GetFlag": "0x1000190e"
+    },
+    "save": "little-endian DWORD message count followed by ceil(count/8) zero-initialized MSB-first bytes; exact count and byte size only. GetNumofFlag counts all stored payload bits including padding.",
+    "policy": "UseFlag defaults1. Disabling makes valid GetFlag return1 and suppresses destructor/reinitialization save, without preventing SetFlag. Repeated Init saves prior active flags then frees/reloads. Bad nonzero save size/count is deleted/reset. Enable/state normalize to bool. Native filenames are C-prefix length<260.",
+    "difference_from_public_reference": "Public xsystem4 warning stubs for UseFlag/GetNumofMsg/GetNumofFlag and legacy byte-per-message migration/clipped-count copies are not adopted for this reviewed native profile.",
+    "shared_boundary": "Scoped async metadata/read and atomic save writes; Core integer_fields bit storage. No private filesystem, OS paths or generic bit library. Readonly original install fallback is never modified; corrupt original fallback requires explicit import/reset.",
+    "limits": "Read flags are not original global/group/resume saves. Native undocumented skip-controller gating beyond reviewed booleans is not claimed. Actual saved-file corpus and full native lifecycle/render/gameplay remain unproven.",
+    "private_evidence": "Ignored target/verification/system4-ida/{inspect_msgskip.py,msgskip-*.c,msgskip-*.json}; private copied DB closed and process exited."
+  },
+  "array_sort_profile": {
+    "source": "Full pinned vm.c A_SORT/A_SORT_MEM and page.c compare/custom/member families reviewed",
+    "supported": "Rank1 default int/long/float/NUL-string sort; stable struct-member raw-word/NUL-string keys; original AIN custom comparators with fresh owned string copies or retained struct references, including external waits",
+    "implementation": "Bounded VM continuation merge passes. Native page remains unchanged until final publication; original array heap identity/layout revalidated after every callback. Comparator result0 custom/member order retains original index. Cancellation is observed at each native step; no nested interpreter or C callback. Working-set cap1000000 entries.",
+    "limits": "Deterministic merge callback order, not exact platform qsort call sequence; source does not promise qsort side-effect order. Default equal-key permutation is stable here; no claim to original unstable-platform tie permutations. Multi-rank and unreviewed delegate/custom value profiles fail explicitly. Native callback page-pointer invalidation is rejected, never redirected to a reused slot."
+  },
+  "scene_background_profile": {
+    "source": "Full pinned scene.c; SACT2.c and sact.h exports SetWP/SetWP_Color/WP_SetSP",
+    "implementation": "SetWP0 removes only wallpaper; numbered CG queries shared encoding/pixels with coupled fingerprint, preserving previous wallpaper on missing/corrupt inputs. Colour changes independent background Layer. WP_SetSP captures source RGB into a new opaque immutable engine ImageResource through shared CopyRgb, ignoring sprite position/visibility/display opacity. Frozen wallpaper survives source mutation/delete.",
+    "validation": "Four independent actual Runtime tests inside lib30; missing/corrupt/cross-client/byte-color boundary and immutable source retirement; no original render acceptance.",
+    "limits": "Out-of-byte clear colors fail explicitly. Manual perclient SACT.Update presentation fence remains incomplete; live retained resources alone do not reproduce all native frame timing."
+  },
+  "native_audio_static": {
+    "scope": "Read-only static analysis of owner-installed SACT2.dll, MusicSystem.dll,Sound2.dll; copied databases and C evidence stay ignored target, never executed or distributed.",
+    "SACT2_sha256": "3b03b168e11f136efc22168f8b0e019f107f4350b1c210a2d45ef82913e27659",
+    "MusicSystem_sha256": "601d5ffc106ec8837c4a8e80153ac659da564a3178e3f20ea8eeecefcafdcd4f",
+    "Sound2_sha256": "a0236ec181235428a2f52d6e1f4af1de72d0f137681afa89f98d0076a20c607a",
+    "observed": "SACT2 Music_MillisecondsToSamples uses signed64 product/div1000. Pause/Restart/IsPause delegate through music facade64/68/72 and underlying resource GUIDs; public warning0 macros do not establish implemented semantics. Music facade ctor1000c8b0 uses main table10036280; raw adjacent executable candidates are not all proven one-table methods.44audio exports statically available is inventory only. Follow-up raw QIF10004530 proof: Pause GUID235eefbb7882d411beb200c0f6b0e9be atRVA100121fc reaches Japanese IMusicPause unimplemented log then null; SACT facade returns0 on absent interface. Not inferred from public warning macros.",
+    "status": "All IDA databases closed(false) and processes exited; Cat may use licence independently. Full native audio source family still ongoing."
+  },
+  "system_mixer_profile": {
+    "source": "Pinned complete SystemService.c and audio_mixer.c mixer family, preserved GPL-2.0-or-later provenance",
+    "implementation": "Eight mixer methods retain native configuration count/names/raw defaults, Master/Voice hierarchy. Actual gain/mute route shared AudioMixGroup. Native name changes do not reparent. Typed ref outputs are changed only on valid native indices; missing native configuration, bad ABI or foreign owner fails at original call. Metadata BGI/WAI read/parse happens on startup worker through scoped shared parsers.",
+    "validation": "Root native-remaining-consumers retry96018 actual exit0: Sys4 runtime lib34/34, Engine audio_loops3/3, plus Engine lib3/3 and NNN47/1ignored, combined87passed1ignored. NativeMixer8 typed references, invalid unchanged outputs, raw names and actual shared PCM mute/gain passed. Initial authored cfg issue was fixed without moving dev-only tempfile to production.",
+    "limits": "Mixer8 plus checked canonical Sound/Music actor now production-routed, with real shared source/ticket lifecycle. This is not complete SACT audio: control-only lazy resource declarations, remaining Sound optional interfaces/sample-data/native callbacks and original saves remain unimplemented."
+  },
+  "playmovie_static": {
+    "module": "Owner-installed PlayMovie.dll, static data inspection only; not executed or redistributed",
+    "sha256": "4ac952009a13518d759967ea85ccab39339b5398cd0c44f60ff155d6d181c20f",
+    "bytes": 49152,
+    "exports": {
+      "Init": "0x100013b0",
+      "Load": "0x100013d0",
+      "Play": "0x100013f0",
+      "Stop": "0x10001420",
+      "IsPlay": "0x10001430",
+      "Release": "0x10001470"
+    },
+    "direct_helpers": [
+      "0x10001040",
+      "0x10001190",
+      "0x10001240",
+      "0x100012e0"
+    ],
+    "observed": "Init resolves actual MainSystem/window interfaces and graph creation; not constant success. Stop invokes IMediaControl+36, unlike public warning stub. IsPlay pumps original window sizing then waits complete graph at0 timeout. Presentation helper preserves video aspect centered in client window. Release stops/releases real interfaces.",
+    "migration_gaps": "No Movie native registration/behavior result. Shared Media currently finishes/stops audio at video end and cannot by that alone establish original all-stream graph completion. Prepared paused-load resource, retained clock/source, native interface/source/case lookup, entire6 operations and manual presentation semantics still need implementation. Public movie code renderer/codec/COM are not integration boundaries.",
+    "private_evidence": "Ignored target/verification/system4-ida/PlayMovie-*.c and exports.json; database close(False), processes exited"
+  },
+  "resident_pixel_profile": {
+    "source": "Complete pinned DrawGraph.c,SACT2.c,sprite.c,video.c reviewed. No GL/SDL implementation imported.",
+    "implementation": "Four native stored pixel queries call shared ImageInput::resident_pixel and opt-in ImageResource::pixel_at; Core checked rgba_pixel_at is zero-allocation and independent of VM. Generic trait default is Unsupported, never fallback to full rgba materialization; Runtime/Engine providers directly borrow resident bytes.",
+    "native_policy": "DrawGraph GetAlphaColor lazy-declares a missing logical sprite and returns0/outref untouched for its empty bounds; other three try-queries do not allocate. SP_GetAMapValue returns-1 on absent/outside/no-alpha; DrawGraph alpha returns1 and writes-1 on in-bounds RGB-only storage. RGB referenced outputs preflight together. Native undefined out-of-bounds GL RGB reads fail visibly rather than fabricating a colour.",
+    "validation": "release Core2passed0ignored; System4 NativeDraw6passed0ignored including two new real Runtime resources/reference/scoping tests and existing4 Copy/Fill/Load regressions. System4+Engine releasecheck passed. Logs system4-resident-pixel-tests.log, system4-native-pixel-tests.log,system4-resident-pixel-check.log. Next shared docs fingerprint pending coordinator.",
+    "limits": "No original GPU/readback/render validation; remaining DrawGraph text/filter/transforms/effects and manual presentation fence still incomplete."
+  },
+  "reviewed_optional_music_profile": {
+    "implementation": "Exact SACT2/MusicSystem pair admits proven interface absence for Pause/Restart/IsPause/GetLoopCount/GetSamplePos/GetSampleLength/Seek. Prepared loop setters preserve original absent-interface0 only with an existing canonical instance; missing native lazy-instance declaration is explicitfail. Startup scoped worker binds both hashes; no module execution.",
+    "validation": "release native_audio filter6passed1ignored; independently explicit original-owner readonly profile1passed0ignored by parent, target/verification/siglus-script-source/system4-owner-music-profile-test.log. Only INI+module reads/hashes, no game/DLL execution.",
+    "limits": "Exact-module absence policy only, not generic pause emulation. Full canonical Sound/Music actor is now routed after independent lifecycle/worker PCM tests; missing native optional/control-only/sample interfaces still fail explicitly."
+  },
+  "shared_glyph_image_prerequisite": {
+    "implementation": "Core GlyphImageSpec and ImageMetadata.begin_glyph_image prepare immutable regular positioned coverage on shared Runtime task pool, with scoped frozen single-font snapshot, separate output/scratch reservations, cancellation and existing ImageJob/resource/publication contract. TextSystem.rasterize_glyphs delegates to its same cancellable kernel for outline and precomputed faces; actual outline work is bounded. No VM pixel/font kernel or implicit catalog publication.",
+    "validation": "Core/Text/Runtime releasecheck passed. Text lib46passed3ignored; Runtime lib first81passed1authoredfixturefailure1ignored, fixture corrected to await actual queued-closure retirement (no production relaxation), exact2cancellation/admission tests thenpassed2/2. Frozen compiled glyph_images2/2 and precomputed_fonts2/2 explicitly passed. Python201OK1skip. Logs/artifact SHAs target/verification/system4-glyph-image/. API regen coordinated separately. Final parent4529 actual204passed3ignored includes current Glyph8192 preflight-negative in glyph_images2/2, Runtime82/1ignored, precomputed2/2; subsequent parent5822 default-consumer203passed3ignored also passed. Public Glyph+ServiceBatch fingerprint1bea1d048c6dd276 actual no-bless API docs8/8 and coverage1/1.",
+    "limits": "Prerequisite only: not yet native DrawGraph/SACT Text routing. It creates regular-face white-RGB union coverage. Native weight/bold/block-advance/source/destination threshold/color and AMap per-glyph overwrite semantics require their actual shared consumers; never substitute a whole-run union or overlay for stored native pixels."
+  },
+  "delegate_profile": {
+    "source": "Complete pinned vm.c DG_SET..DG_STR_TO_METHOD,delegate_call,function_matches_delegate and page.c delegate_* family; heap.c heap_get_seq invalid-slot0 semantics.",
+    "instructions": [
+      "DG_SET",
+      "DG_ADD",
+      "DG_CALL",
+      "DG_NUMOF",
+      "DG_EXIST",
+      "DG_ERASE",
+      "DG_CLEAR",
+      "DG_COPY",
+      "DG_ASSIGN",
+      "DG_PLUSA",
+      "DG_POP",
+      "DG_NEW_FROM_METHOD",
+      "DG_MINUSA",
+      "DG_CALLBEGIN",
+      "DG_NEW",
+      "DG_STR_TO_METHOD"
+    ],
+    "implementation": "Weak object/function/sequence triples do not retain instance references. Collection order/dedup/stale-generation compaction and original alias DG_MINUSA shrinking-source order preserved. Shared original call_frame reserves local identity/locals before per-callback typed value copies; caller arguments remain until final original cleanup, reference arguments stay aliases, last callback return survives. Native callbacks use existing VM frames/external waits and clone logical continuation, no native C callback or second interpreter.",
+    "limits": "AINv5 only; callbacks must have a checked compatible declared signature. Heap/stack/type/coordinate/work bounds fail at original instruction; ordered set comparisons capped64M. This is VM source-family validation, not whole VM/HLL/gameplay or original-save completion.",
+    "validation": "Local releasecheck passed. One --no-fail-fast release combo: system4 runtime lib38passed1ignored; existing VM35passed1ignored; authored original bytecode delegates7/7, total80passed2ignored. No original game/DLL/GPU run. target/verification/system4-delegates/{check,tests}.log."
+  },
+  "canonical_audio_retention": {
+    "implementation": "Shared Core/Audio canonical retain_on_finish and independent transport_active, held slots nonstealable; natural EOF and own-gain stop keep the same source/cursor/control state. Inactive control clocks continue independently of input/pervoice DSP; fullPause freezes controls. Completed actual seek required to replay EOF. ExplicitStop/replacement releases ownership. Prepared native Sound/Music uses real scoped AudioResource, inactive prewarm, same-voice async seek and actual completion observations; no decoder reopen or inferred EOF.",
+    "compile": "Core/Audio/Runtime/Engine/System4 runtime release check passed before final profile refinements; final9-target release test compiled current actor/sharedpoint successfully.",
+    "behavior": "Single release --no-fail-fast9targets137passed3ignored: Audio lib51/2ignored (including target retained replacement cleanup and peer bit-exact PCM), channel_async6,counted_loops8,gain_fades6,retained_transport8,transport9; Engine lib3/audio_loops4; System4 runtime lib42/1ignored. target/verification/system4-retained-audio/tests.log. No original game/device/GPU execution.",
+    "production_route": "NativeAdapter now routes full checked Sound/Music actor and closes retained source/ticket authorities at halt, explicit close and deferred fatal error. Separate final release System4 lib44passed1ignored; originalAIN HLL→shared48framePCM→halt/close and unsupportedHLL cleanup preserving PC/stack both passed. target/verification/system4-retained-audio/worker-tests.log.",
+    "native_limits": "Known original MusicSystem absent interfaces version-bound to both DLL hashes. Loop setters on existing canonical prepared instance return proven interface0 without changing state; missing instances still explicitfail because original setter lazy-creation requires true control-only resource capability. Music_GetSampleData/remaining Sound optional profiles and full original saves unsupported, no copied public warning0 stubs.",
+    "docs": "Retained Audio+viewport531a48a7ce30ee00 actual no-bless docs8/8+coverage1/1; subsequent normalized math is a separate pending generation."
+  },
+  "normalized_draw_profile": {
+    "shared": "Core image_blend six typed DTOs, explicit FloatNearest/Byte255 arithmetic with independently rounded products, raw fragment keys/ranges, transform, color/alpha equations and write masks. ImageSurface.blend_fixed_factors shares the original checked bitmap visitor; Runtime immutable jobs admit/charge/validate scoped inputs and publish only complete results. Byte transforms/constants compile once per operation. No VM pixel loops or imported renderer.",
+    "source": "Complete pinned xsystem4 DrawGraph.c/draw.c plus referenced fragment shaders; conventional normalized factors independently checked against Khronos OpenGL Refpages glBlendFuncSeparate/glBlendEquationSeparate. Original Graph scalar tables and wrappers read only as static source facts, no DLL execution.",
+    "static_modules": {
+      "DrawGraph.dll": {
+        "bytes": 122880,
+        "sha256": "d971926868adf5936b598a83dd9185c3e74d9d1ce57a7c7c732ccd5c59d09eae"
+      },
+      "Graph.dll": {
+        "bytes": 114688,
+        "sha256": "7bae2983dd5b82dfc904f1f45359081da115838c5cc2cf1742edf67fab789720"
+      }
+    },
+    "native": "32 public-reference fragment/blend/copy/fill mappings plus original scalar ScreenDA mapping. Startup worker checks both original module hashes before granting native table policy. Unknown installed module identities fail Load explicitly. Native scalar profile keeps separate floor products, source prequantization and complementary-floor screen, distinguishing ScreenDA from saturated AddDA. Authored/no-original-module reference path retains explicit normalized arithmetic. The generic source SrcBright mapping omitted alpha in an initial authored fixture; corrected to sourceScale(rate) then alpha, independently checked with alpha0.",
+    "compile_behavior": "Final single release6targets actual311passed5ignored: Core33,Image136/2ignored+fixed_blend6,Runtime86/1ignored+fixed_blend3,System4runtime47/2ignored. Includes all65536 multiply/screen byte-pairs, allalpha separate product tables, immutable scoped jobs,32 native reference mappings,17 original scalar differences and unknown/changed/escape/cancel module guards. target/verification/system4-normalized-blend/integer-tests.log. Earlier generic307passed4ignored is a distinct historical source point and does not validate the subsequently discovered SrcBright bug.",
+    "owner_profile": "Root independently ran frozen owner-profile SHA97d9ef07de5c0c5b33eb6b37d473138529ca93b4395f195b4f8d54df5435e2a4 against original game-rance7/GAMEDATA; actual1passed0ignored/48filtered, original double-hash positive bound. owner-profile-root-verify.log. Read-only INI/module data, temporary state, no game/DLL execution or title/GPU claim.",
+    "limits": "Scalar byte-table profile only, not a claim of bit-identical historical MMX paths or every Graph.dll revision. Native inputs outside checked byte/color/positive-rectangle scope fail explicitly. Remaining native text/font styles, filters/blur/gradation/overlay, stretch/rotate/wrap/effects, DrawText2/AliceLogo2, presentation cadence and original saves remain unsupported/incomplete.",
+    "api": "Frozen final shape handed to NNN for combined actual generation/no-bless; prior531a48a7ce30ee00 is Audio+viewport history, not new normalized fingerprint.",
+    "public_frontend": "Bitmap.beginFixedBlend(slot,source,options)->ticket is production-routed through existing snapshot-based BitmapJobs and the same typed Runtime worker. Exact shared_effects release6/6 passed, including real integer pixels, frozen source generation, scope/revision/cancel/invalid guards and generated TypeScript declaration. target/verification/system4-normalized-blend/public-tests.log.",
+    "python": "Final full Python Ran205 tests OK(skipped=1),204pass1skip, python-final.log. Prior python.log failed only then-live Root src/export.rs ledger and is retained; no unrelated source edited to bypass."
+  },
+  "draw_text_profile": {
+    "source": "Complete pinned xsystem4 src/text.c, src/hll/DrawGraph.c and src/gfx font references; original DrawGraph/DrawText2 wrappers, constructors and monochrome coverage helpers read only as static facts. Public GetFontName warning/empty-string stub is not adopted; actual owned native name state is implemented.",
+    "original_module": {
+      "DrawText2.dll": {
+        "bytes": 65536,
+        "sha256": "cb429ab7a32dc1c140f2e502cbb5de7ad72ae71c98c1f77a539ab274337c35c8",
+        "interface_entries": 18,
+        "coverage_lookup": [
+          0,
+          28,
+          56,
+          113,
+          141,
+          169,
+          198,
+          226,
+          254,
+          255
+        ]
+      }
+    },
+    "shared": "Core explicit styled coverage options and font OS/2 metadata; Text reuses the existing outline/bitmap/rich morphology kernels with cancellation, design metrics, optional3x binary-count reduction. Runtime scoped immutable glyph cells freeze one face and reserve per-cell output leases before a single batch task; no partially ready batch is published. Cached glyph/style queries avoid owner font parsing. Public Text glyphId/fontStyle exposes those shared observations.",
+    "native": "Fourteen stateful font controls preserve raw size/weight/spacing, original exact-one flags, clamped colors and owned C-prefix CP932 font names. DrawTextToPMap/AMap use fixed native byte-unit cells, byte-index half-cell advance, shared batch coverage then a single shared immutable composition publication; PMap retains destination alpha, AMap overwrites the full cell including zero coverage. Original startup worker verifies DrawText2 hash separately from Graph arithmetic identity; unknown installed versions fail native text explicitly.",
+    "portable_font_policy": "Actual authorized outline OS/2 weight metadata required; matching nonitalic weights use that face. Requested bold on mapped regular350..550 uses explicit engine disk synthetic-bold profile ceil(3*size*.025), visible in diagnostics. This is portable outline coverage with the original reduction table, not a claim of Windows GDI face matching/hinting/bit identity. Missing metrics, unknown weight profiles, bitmap-only metadata, control characters, invalid CP932, oversize work and unknown interfaces fail at original PC. No system font bytes committed.",
+    "implementation": "Production shared/Core/Text/Runtime and NativeDraw worker consumer registered. No original DLL execution, renderer, VM pixel loop or per-character frame waits.",
+    "compile": "Coherent Core/Runtime/Engine/System4runtime release check passed. Final nine-target release --no-fail-fast combo compiled and exited0; no production fallback was enabled to obtain a pass.",
+    "prior_behavior": "Before batched/native consumer and cached font-style additions, one release6-target styled combo actual175passed5ignored; independent explicit system outline test1passed0ignored. target/verification/system4-styled-glyph/tests.log and system-font.log. These do not validate the later batch or NativeDraw consumer.",
+    "current_behavior": "Final nine-target release combo actual232passed9ignored: Core33; Engine3+dynamic_font_api2/1ignored; Runtime88/1ignored+glyph_images2+precomputed_fonts2+styled_glyph_images5; System4runtime48/3ignored; Text49/4ignored. Atomic batch one-task/full admission/cancel/late-error rollback/each cell independent budget leases and public scoped glyph/style observations passed. Separate frozen binaries explicitly executed originalAIN HLL PMap/AMap1/1, public system-font API1/1 and outline EM/top/decorations1/1 (zero ignored in each filtered run). Font is runtime-selected Arial.ttf; no font bytes committed. target/verification/system4-styled-glyph/{batch-tests,native-text-system-font,public-system-font,batch-system-font}.log, artifactSHA256 in batch-artifacts.json. No original game/DLL execution, title or GPU acceptance.",
+    "python": "Full Python205 tests OK(skipped1), actual204pass1skip, python.log.",
+    "api": "Final shared shape frozen to NNN for unified regeneration/no-bless; current prior0154abd7b61f34df is historical normalized/sourcecrop/sessionseed fingerprint, not this new font/batch surface."
+  },
+  "native_global_save": {
+    "source": "libsys4 b14839f23af0963abbdb17f7cac57a36fd8e9bd2 savefile.c/savefile.h (C)2023 kichikuou GPL2+; xsystem4 a85467d78eb5c7fb6e581d7fe5a6fdaec42b9ef7 savedata.c and vm.c (C)Nunuhara Cabbage GPL2+.",
+    "profile": "GD11 envelope; shared1998 MT XOR seed0x12320f; exact zlib length; native global/group record versions4/5 and raw CP932 identifiers. Scalar/string/structure/multidimensional-array/reference values preserve AIN semantics and name/type validation. Unknown/delegate/IMainSystem value profiles remain explicit errors, not copied warning/-1 fallbacks. Legacy JSON import uses the shared bounded byte_json LegacyCJson profile and native indexed/type-aware conversion; numeric index identity, file order and duplicate writes remain native, without UTF8 replacement or treating group as a JSON filter. Full RSM operations use the separate native_resume contract.",
+    "ownership": "One native save worker owns the Machine and scoped storage. Complete payload/type/name/bounds validation and bounded native heap staging occur there. A late load/apply/return failure drops staged state and returns unchanged original PC/heap; save return state is fully prepared before atomic filesystem publication. Original GroupLoad increments its live ref-int after each global assignment. No destructors execute during old-global retirement. No scene/audio reset is implied by GlobalLoad.",
+    "host_calls": "MsgBox/MsgBoxOkCancel/Error use scoped shared modal UI; actual result controls native stack ownership/exit. Save copying/deletion uses bounded read streams and atomic writes under scoped writable root. Exit/IsDebugMode preserve native portable-host control; no original EXE/DLL execution."
+  },
+  "native_resume": {
+    "source": "libsys4 b14839f23af0963abbdb17f7cac57a36fd8e9bd2 src/savefile.c/include/system4/savefile.h; xsystem4 a85467d78eb5c7fb6e581d7fe5a6fdaec42b9ef7 src/resume.c, vm.c and heap.c. Copyright kichikuou/Nunuhara Cabbage, GPL2+. Exact local research repository heads rechecked; neither source checkout is modified.",
+    "format": "RSM4/6/7/9 payloads in the same native GD11 envelope. Native typed global/local/string/array/structure/delegate/null tags, refcounts, v9 sequence IDs, named or numeric symbols, call-frame parallel arrays, both return-record layouts, instruction offsets/CRC, function table, arbitrary byte strings and comments-only payloads are preserved. Parser/writer fields are native data, never host handles or executable memory.",
+    "syscalls": "SYS_RESUME_SAVE0x08, LOAD0x09, WRITE_COMMENT0x16 and READ_COMMENT0x17. Save excludes all four live syscall operands from the RSM stack (the original C pops the success reference first, then excludes key/filename). Saved heap is captured before success-ref assignment. Save returns1 and writes actual filesystem success to the ref; Load resumes after the saved ResumeSave with result0. Read/write comments preserve their ref-array ownership and native bool result. Legacy comment upgrade converts numeric symbols to actual AIN names instead of merely changing the format number.",
+    "ownership": "The adapter reserves before transferring its unique Machine to a worker. Read/decompress/parse/validate/heap rebuild and bounded staging stay off the owner. Successful completion moves the prepared Machine back; late errors retain original PC, heap IDs, refcounts and stack. Old HLL/Scene/Audio state remains in place, as original resume.c does not serialize those libraries. Filesystem writes are scoped and atomic, with return state preflighted first. No original EXE/DLL is executed.",
+    "validation_bounds": "Heap1Mslots/8Mvalues, stack65536/callframes4096 and envelope64MiB; exact typed page extents, ranks, identities, function CRC/offset and aligned bytecode return sites checked before publication. Native resume.c increasing-index free-stack reconstruction is used. RSM9 preserves weak-delegate sequence data. Earlier versions have no persisted sequences, so only the nondelegate profile reconstructs bounded fresh IDs.",
+    "explicit_limits": "Legacy JSON import reconstructs sparse heap slots, native raw-bit operands, call-stack/PC and comments through the same validated VM staging as RSM. The configured writer remains native binary RSM; JSON writer selection is not enabled. RSM capture of transient Rust constructor/destructor continuations or changed function-table order is rejected rather than inventing missing original state. This source implementation does not establish game/title, original-file interoperability or behavior acceptance; no tests/game runs were authorized in this batch.",
+    "json_source": "xsystem4 pinned src/resume.c/savedata.c; shared byte_json has explicit bounded LegacyCJson C-string/BOM/prefix/control-character/63-byte decimal scanning policy based on pinned src/cJSON.c (MIT, Dave Gamble/cJSON contributors). Unknown/unsafe native layouts still fail before owner publication. Source implementation only; no tests or game run in this batch."
+  },
+  "native_movie": {
+    "source": "xsystem4 a85467d78eb5c7fb6e581d7fe5a6fdaec42b9ef7 src/hll/PlayMovie.c and full movie_ffmpeg.c/movie_plmpeg.c, GPL2+, Nunuhara Cabbage/kichikuou. Missing public Stop was not copied as a warning no-op. Native Rance7 PlayMovie export/helpers were read as authorized static data only.",
+    "module": {
+      "PlayMovie.dll": {
+        "bytes": 49152,
+        "sha256": "4ac952009a13518d759967ea85ccab39339b5398cd0c44f60ff155d6d181c20f"
+      }
+    },
+    "native": "All six original AIN signatures route through a scoped actor. Init requires shared media authority and reviewed module identity. Load retains bounded capability reader after worker case lookup and shared decoder probe; no playback starts at Load. Play presents shared engine Media through one retained Layer, using integer aspect-fit of the original child-window helper. Missing file returns actual false; unimplemented decoder/profile fails explicitly at native PC. Stop pauses retained clock/picture without rewind; Play resumes same resource. Reviewed IMediaEvent no-terminal-event behavior includes stopped/not-yet-started state; shared Ended drives actual completion and Failed is explicit error.",
+    "ownership": "No native module execution/COM, private decoder/pixel loop, original framebuffer upload or alternate renderer. Pending workers/probes and reader leases retire on Release, script halt, fatal error and orderly close. Retirement flags update after actual scoped host success for retryable cleanup. Original ResumeLoad intentionally preserves this HLL actor rather than resetting library state.",
+    "acceptance": "Source implementation only; not game/playback/pixels/audio/end-to-end acceptance. No tests or game runs authorized in this batch."
+  },
+  "native_system_service": {
+    "source": "Full pinned xsystem4 a85467d78eb5c7fb6e581d7fe5a6fdaec42b9ef7 src/hll/SystemService.c and util.c; GPL2+, Nunuhara Cabbage. Authorized originalSystemService.dll exports and direct helpers read as static data only; no DLL or EXE executed.",
+    "original_module": {
+      "bytes": 45056,
+      "sha256": "ee1e4036eb3c2e097cdcbe62a0c98f155b6125dfc92da1192ddec843e90313aa"
+    },
+    "native_screensaver": "Original VA10001430 samples native32-bit timer; when last+5000<=now it queries SPI_GETSCREENSAVEACTIVE and re-applies true with SPI_SETSCREENSAVEACTIVE to reset idle timing, then stores sample. This is not the public empty function. Adapter preserves original timing/completion as an async DesktopRequest::PulseDisplayActivity receipt, without changing system screensaver configuration or pretending a missing provider succeeded.",
+    "platform": "Game/version/view data uses original AIN/bootstrap metadata. GetDate/GetTime retain client-owned civil-clock queries and validate all output references before native left-to-right writes. Fullscreen mutations await physical/explicit virtual window confirmation after shared UI request, not merely declaration. Pointer warp/visibility use shared Host/UI. Manual existence is bounded scoped worker lookup and open uses engine document-viewer capability. Cursor config is original single native policy value with zero/nonzero query semantics.",
+    "remaining": "URL menu and persisted WindowSetting, unsupported source-warning/TODO exports, external programs and unknown native platform branches are not silently acknowledged. Original protection/trial literal-key helpers are not copied as a bypass.",
+    "acceptance": "Source implementation only; no new tests, game runs, physical window interaction or platform effect acceptance in this batch.",
+    "web": "SYS_OPEN_WEB0x0b retains its owned argument and original call through DesktopRequest::OpenUrl. Only shared HTTP(S) profile is admitted; other schemes fail visibly rather than executing a guest-selected program. Ready(Opened) consumes/releases exactly the original string and advances PC; no query declaration or unknown result is acknowledged."
+  },
+  "native_string_shorthands": {
+    "source": "Pinned xsystem4 src/vm.c execute_instruction/get_strswitch_address/get_func_stack_name and shared native Heap policy; GPL2+.",
+    "implementation": "STRSWITCH compares first matching original string literals as C-prefix raw bytes, preserves default/fallthrough and releases owned selector. SH_LOCAL_APUSHBACK_LOCALSREF/SH_GLOBAL_APUSHBACK_LOCALSREF/SH_STRUCT_APUSHBACK_LOCALSREF copy the local string into a rank1 native string array, including unallocated target, with whole compound identity/value-growth preflight before mutations. SH_S_ASSIGN_CALLSYS19 stores actual indexed call-frame name in destination string with original two-word consumption.",
+    "acceptance": "Source only; no tests/game run authorized in this batch. Unknown public TODO/X-family opcodes remain visible unsupported, not fabricated instructions."
+  },
+  "native_message_history": {
+    "source": "Full pinned xsystem4 a85467d78eb5c7fb6e581d7fe5a6fdaec42b9ef7 MsgLogManager.c/MsgLogViewer.c GPL2+ and static authorized native DLL exports/class vtables/direct helpers. Original binaries read only; not loaded/executed. Header-only/public warning stubs were not acknowledged.",
+    "modules": {
+      "MsgLogManager.dll": {
+        "bytes": 53248,
+        "sha256": "d44d82a9c99fb53dff7f01dfa23646421caea21b9de303c6e94e6bbd3b0dc35b"
+      },
+      "MsgLogViewer.dll": {
+        "bytes": 49152,
+        "sha256": "81fafccac3a6eda4985fcc74f549e61d1328ab288710399f565f3f60b01b89b3"
+      }
+    },
+    "shared": "crysirror-resource::record_sequence provides client-scoped immutable tagged byte records, count/byte bounds, atomic replacement and deque operations usable without System4. formats-arc::alice_message_log independently decodes/encodes native uncompressed LE count/tag/length/payload files with bounded DecodeContext cancellation/limits. No history raster/compositor is private to the VM.",
+    "native": "All10 Manager and5 Viewer originalAIN signatures route. Native line-boundary tags1101/1102/1105/default1000lines replace simplified public2048half truncation. SetLineMax takes effect on the next insertion. Load clears records before actual open and preserves the original independent line-counter/max rather than recounting. GetInterface returns scoped opaque logical identity backed by the actual retained history, never a host pointer; Convert validates it. Viewer1001 concatenates raw C-prefix text;1211 preserves voice;1101 pushes a line;1102/1105 append text and separator, preserving actual append-to-viewer and no-final-flush behavior. Named native m_sText/m_nVoice/m_bSeparator fields are type-checked. Oversized GetInt payloads reject native buffer overflow.",
+    "ownership": "Unique Machine/history move to an admitted shared worker. No owner deep heap cloning, I/O, format parsing or history conversion. Candidate retained-state mutation rolls back late error/cancel before owner publication; pure queries do not clone history. Shared immutable payloads are retained independently of temporary VM strings/pages. Save uses scoped atomic writes, Save overlay then original read-only Asset lookup; writable paths cannot escape client Save. Original ResumeLoad retains HLL state; no implicit cross-library reset.",
+    "acceptance": "Source implementation only, pending concentrated release check. No new tests/game or original DLL execution; history/title/gameplay/audio behavior not claimed."
+  },
+  "native_input_string": {
+    "source": "Full pinned xsystem4 a85467d InputString.c (GPL2+, Nunuhara Cabbage); actual InputString8-export forwarding DLL and System40.exe GUID0723d06d2fc0594290e9092f597b233d input class, methods40ECF0/40EDE0/40EEA0/40EED0/40EEF0/40EF20/40EF50/40EFC0 and WM_IME_COMPOSITION4152A0/WM_CHAR4153B0 statically inspected. No original EXE/DLL execution.",
+    "native": "All8 originalAIN exports route through one scoped engine committed-text session. GetResultString takes-and-clears actual commits after strict nativeCP932 conversion and exact VM identity/value/stack allocation preflight; failed conversion does not drain input. Begin captures and clears; original End stops capture but preserves unread text. Open/CloseIME are independent permission requests. Native control/backspace characters do not edit the committed queue; physical keys remain on their normal route. Public simplified End-clear/backspace editor are not copied.",
+    "font_position": "SetFont stores original family, signed -size height, weight and charset0x80; actual ImmSetCompositionFontA failure was ignored by native void HLL. Shared presenter reports Applied/PlatformManaged/Rejected rather than asserting a physical font change. SetPos uses native canvas point mapped by presenter viewport. Native actual composition/candidate UI is OS-owned; no private preedit renderer. SetFont/Pos/capture/permission completion waits shared presented_revision.",
+    "ownership": "Client/host-generation/serial scoped shared input handle. Retained pending originalPC/arguments until actual presentation receipt; release on normal halt/close/fatal and generic replacement retires old client sessions. Shared Runtime broker owns committed/preedit state and Desktop owns OS event/IME integration; no fake input event, host pointer or snapshot of an OS editor is serialized.",
+    "limits": "64KiB default shared committed byte queue; strictCP932 and native LOGFONT face<32bytes; shared geometry/weight bounds remain explicit. Public later-version SetResultString/Inputs/Converts exports are not included in the reviewed8-export native module.",
+    "acceptance": "Source implementation only; pending concentrated release check, no game/test/physical IME behavior run in this batch."
+  },
+  "native_reset": {
+    "source": "Pinned xsystem4 vm.c vm_reset/vm_free/vm_execute_ain and actual Sys42VM100248F0 (active0,peekcounter0,hostresetcallback), GPL2+ native VM policy. Read-only static source; no original module execution.",
+    "control_boundary": "SYS5 retains original pending call/PC and issues a bounded private control token with nonce+PC. begin_original_restore accepts it only for that exact pendingSYS5 after preparation/exit prelude; arbitrary savedata/user files cannot select a reset by signature. Reset does not ACK/return to old script, alias Exit, or execute an OS quit. New Machine has fresh globals/constructors/main and reset_once=true; native IsResetOnce exposes actual flag. VM-only RSM loads keep current external reset flag.",
+    "preparation": "New Machine and first-class native HLL actors are fully built on a worker before old library teardown, preserving immutable originalAIN/ALD authorities and validated bootstrap. No owner heap clone. File/MsgSkip real flush, IME/dialog/Media/audio close form an explicit irreversible native library-exit prelude. Any subsequent failure is a visible fault, not a claimed rollback/resumption of the old VM.",
+    "commit": "Owned published image paths and exact present native layerIDs plus SACT Canvas1 are scoped; live metadata gathering is capped128layers/turn and JSON removal batches are assembled on a worker. Existing generic queued original-restore coordinator validates new VM/scope/empty preparedaudio and commits once. Only native-owned target scope retires; peers, globalclock and physical window/input observers stay owned by the host. Actual Media producers are closed, not snapshotted as private pixels.",
+    "cancellation": "Runtime user-close already cancels queuedrestore requests before forwarding close to the adapter; reset preparation/token state is dropped on close/fatal. No automatic retry of an irreversibly exited old script. Unknown world/external producer/image ownership still fails through the shared coordinator.",
+    "acceptance": "Production source registered, pending concentrated release check. No new tests, game run, restart/constructor behavior or physical output acceptance claimed in this batch."
+  },
+  "native_logo2": {
+    "source": "Complete original AliceLogo2 constructor, three exports, four seasonal functions10001490/10001FB0/100028A0/100036B0 and direct resource/audio/Graph/skip helpers statically read; original public pinned AliceLogo2.c warning stubs are not adopted. No original DLL/EXE execution.",
+    "module": {
+      "bytes": 7913472,
+      "sha256": "10cdafd78040d663b45ac6af5e366baa98c7cf7058ea3828e5f3fb41975197f1"
+    },
+    "resources": "Shared AlkCatalog retains original numeric holes; shared QNT metadata/decoder prepares only selected season resources. Shared PE raw_resources reads four unique named WAVE106..109 variants as bounded immutable data. Shared Audio resource/prepare/PlayResource owns decoder and PCM. No file unpacking, executable mapping or private audio/image codec.",
+    "timeline": "Native0 local-month selection or forced1..4, constructor wave selectors0/1/2/3, actual11s loop/restart, six-key down-then-release skip and final white WindowSurface presentation. Spring192, autumn16 and winter512 particles reuse shared MSVC RNG; original wrappingIMUL/unsignedDIV is preserved. Summer hiddenEDX triangular shimmer alpha was verified in raw assembly. Winter eight20..34px flakes and autumn moving source window use shared explicit8.8 bilinear profile; centered autumn logo uses existing shared16.16 nearest piecewise sampling. RGB/alpha masks and /255 floor products use existing shared normalized composite state.",
+    "ownership": "Resource reads/metadata/particle setup and per-frame graph plans run on admitted shared workers. Shared Image jobs decode/sample/composite, in bounded chunks of at most128draws, with only a complete frame published once. Logo always updates the same canonical NativeCg WindowSurface lease (including before SACT initialization); no independent overlay or renderer. Reset captures exact owned image paths; close/halt/fatal cancels workers/receipts and stops the owned audio slot without clearing a surface another native writer may have replaced.",
+    "limits": "Reviewed800x600 profile, known four-season ALK/QNT resource IDs and unique embedded language variants. Optional original32-button joypad interface is not bound; native keyboard/mouse skip remains available. No claim of original x87 transcendental or GDI/device bit identity. Unknown/corrupt resource and missing shared capabilities fail at the retained native PC.",
+    "acceptance": "Production source registered, pending concentrated release check. No tests, game run, animation/PCM/display or original-file behavior acceptance claimed in this batch."
+  },
+  "native_sact_retained_text": {
+    "source": "Complete pinned xsystem4 SACT2.c/sprite.c/text.c GPL2+ and authorized native SACT2 text wrappers, SactEngine constructor/vtable slots22..38 with Draw/Clear/Copy/Scroll/Home/NewLine/BackSpace/position/getters and character factory helpers10004AA0/1000AED0/1000AE10. Static analysis only; no original module execution.",
+    "module": {
+      "name": "SactEngine.dll",
+      "bytes": 110592,
+      "sha256": "4393b498564c62de62b02901c2375ad74e1abd4fdfaf6d87f771c7c6589ecfac"
+    },
+    "policy": "Actual native text is an independent ordered glyph-resource list. It is not baked into the CG pixel map. Draw appends characters and advances fixed native full/half-cell cursor plus char-space; Clear removes glyphs without resetting cursor. BackSpace removes the final character and restores that character original position. Scroll translates retained glyphs but not the cursor. Copy clones the native glyph list without copying home/cursor/spacing (unlike public simplified sprite_text_copy). NewLine adds max(currentHeight,requestedHeight)+lineSpace, then retains requestedHeight; SetTextPos does not invent a line-height reset.",
+    "shared": "Scoped FontLibrary alias/style/glyph lookup, frozen GlyphImageBatch workers and immutable ImageResource leases; shared engine Layer children attach glyph images to canonical sprite parents. Custom zero-pixel sprites use a transparent retained parent so their metadata and text children still exist. No private glyph rasterizer, text surface or pixel loop. Original CG writes remain independent of text resources.",
+    "ownership": "All glyph raster/coverage is worker-owned. Copy/Scroll traverse retained records on admitted workers. Publication stages at most64 image handles per owner turn, then installs one bounded parent/glyph layer batch before acknowledging the original call. Clear/backspace/delete release exact scoped image paths, retaining a retryable retirement queue. Parent removal recursively retires text layers; Reset includes native text image paths in the same exact owned scope. Font/image jobs and unpublished partial publications cancel on library exit/normal close/fatal paths; other clients never share guest handles.",
+    "profiles": "Explicit mapped outline-face3x coverage profile reuses existing shared supersampling, exact coverage LUT and disk morphology. Foreground/outline are separate shared glyph leases rendered as native ordered children; Windows GDI hinting or original factory bit identity is not claimed. Font size1..170, ordinary0..1000 weight, worker morphology radius<=16, CP932 call<=4096bytes/1024characters, retained list<=4096characters and1MiB atomic declaration budget. Heavy-font>1000 geometry and unsupported shared limits fail at originalPC rather than silently flattening styles.",
+    "acceptance": "Production source registered, pending concentrated release check. No new tests or game/display/font behavior runs in this batch; handler presence alone is not complete System4 acceptance."
+  },
+  "native_scene_presentation": {
+    "source": "Complete pinned SACT2.c sact_init/sact_Update/scene_render and complete native SactEngine retained scene/window policy. The native graphics provider raw(-1) shortcut is distinct from an optional independent negative sprite-map record; see native_window_and_wallpaper.",
+    "back_front": "Regular sprites, their independent text children, wallpaper and clear colour live under an owned hidden back-scene root. Native Update submits shared Canvas::CopySubtree(root-local visibility/placement exclusion) then awaits begin_canvas_image actual immutable rendering. Only the completed image is installed as current WindowSurface and explicitly presented on Layer16 and only then is Update acknowledged/presented. Missing presenter/capture fails at retainedPC; Bridge no longer has a success-only Update shortcut. Async CG/text work cannot expose partial scene state on screen before native Update.",
+    "window_lease": "NativeCg owns separate immutable raw WindowSurface and last-presented generation leases independently of SACT initialization. AliceLogo can initialize/present before SACT exists; initialization preserves its current raw binding and visible frame. Graph(-1) queries/writes use the raw provider, while ordinary SP methods use the actual native sprite map, including their individual negative-number guards. Retained map glyphs are independent of both raw bytes and display until Update captures the complete scene.",
+    "reset": "Reset includes the hidden back root and canonical WindowSurface as exact removal roots. Once the back root exists, descendants are omitted from removal commands because shared Layer Remove is recursive; image paths still retire explicitly. Canvas1 retires in the same existing restore transaction. No private framebuffer capture, alternate renderer or guest GPU pointer is involved.",
+    "acceptance": "Production source registered, pending concentrated release check. No tests, game/GPU/display runs in this batch. Update-only support does not establish Effect/Quake or complete SACT acceptance; those native families remain explicit unsupported until their complete policies are connected."
+  },
+  "native_save_cg": {
+    "source": "Full pinned libsys4 b14839f23af0963abbdb17f7cac57a36fd8e9bd2 qnt.c encode/write GPL2+ used under shared formats-arc GPL3+, credits kichikuou/Masaki Chikama/Nunuhara Cabbage. Actual SACT2.SP_SaveCG/B740 -> SactEngine.6890 -> EncodeCG QNT interface61D3B10B-659C-4025-A696-8E9AEBEADE3A and full QNT header/predictor/plane helpers statically read. No original module executed.",
+    "shared": "formats-arc::qnt::encode_rgba/encode_rgba_with +QntEncodeOptions is independent of this VM. QNT1/header52 and nativeQNT2/header68, signed origins and explicit colour/alpha plane presence; never infer plane metadata from normalized opacity. Reverse predictor, BGR2x2 interleave, even zero padding and separate alpha stream preserve stored RGBA, including RGB under zero coverage. Streaming bounded best-zlib chunks check cancellation; native compressed-stream byte identity is not claimed.",
+    "native": "All SP_SaveCG original operands remain pending until actual completion. Native sprite<1/missing base surface returns0. Shared Image worker resolves solid/resident base pixels independently of text-plane children. Encoding and scoped existing-parent atomic file write run on an admitted I/O worker; success is actual publication. Fixed native QNT encoder applies regardless of filename extension, with color plane and original sprite alpha-plane flag. SaveData capability alias is stripped safely and all writes remain under client Save; IO/read-only/missing parent return originalfalse, unsupported authority/budgets fail explicitly.",
+    "ownership": "Ready image lease is retained through worker encoding/write. Cancel/drop never joins work or publishes a partial file. Same normal close/Halt/fatal/Reset cancellation lifecycle as other native HLL actors; no game-data writes or private image encoder in the adapter.",
+    "acceptance": "Production source registered, pending concentrated release check. No tests, game runs, file-write/encode-decode interoperability behavior acceptance claimed in this batch."
+  },
+  "native_csv": {
+    "source": "Complete authorized SACT2 CSV10 exports and original helpers100017E0..10002020,10011800/11830 statically read. Pinned public SACT2.c only declares TODOs; these are not adopted as success. No original module execution.",
+    "shared": "resource::byte_table supplies bounded cancellable COW ragged tables and physical-line byte CSV parsing/writing. Quote-anywhere/doubled-quote rules, CRLF/SUB text profile, C-prefix fields and explicit overlong-line stop receipt are independently reusable. text-legacy unsigned_base0 supplies Win32 unsigned32 parsing; absence of native-text rejects GetInt explicitly.",
+    "native": "All ten CSV exports retain original pending PC until worker completion. Load sets its filename and clears the old table before native open result, reads scoped Save overlay then Asset; physical4095-byte line limit preserves complete prefix and returns originalsuccess. SaveAs does not change the Load filename. Set never auto-grows; invalid Get is empty; Realloc is rectangular; raw unquoted fields and CRLF write through existing-parent scoped atomic Save.",
+    "ownership": "Reserve before moving the sole Machine/state into a worker. Candidate VM and COW table changes occur only on that worker; decode, resize, allocation, I/O or late VM acknowledgement errors return original unchanged VM/PC/heap/state. Task cancellation on normal close, halt, fatal and Reset. No private filesystem algorithm, owner-side heap clone or silent unsupported ACK.",
+    "limits": "At most65536 rows/columns,1M cells and64MiB table payload; bounded output and cancellation during row/field scans. Zero-column raw writes explicitly fail rather than reproducing native invalid last-field dereference. No claim that parser profiles equal RFC multiline CSV.",
+    "acceptance": "Source registered; no local Cargo, tests or game run. Concentrated parent release check remains separate from behavioral acceptance."
+  },
+  "native_effect": {
+    "source": "Complete pinned xsystem4 effect.c/SACT2.c (GPL2+, Nunuhara Cabbage), authorized native SACT B290/ICheckClickGLE7820/7830, GLEffectCopy44B0 dispatcher, basic1..5 timeline/kernel/table/SIMD tails and directional12/13/45/46 wrappers+1400/1540/1680/17C0 helpers, SactEngine6080/61B0 statically read. No original module execution. Complete native mask exportsB590/B650/E490/E500 and kernel2AA0/2CC0, Quake B3F0/E540/E570/E5B0, GLEffectCopyB600 full raw FPU/IMUL/IDIV plus constructor and secondary getters also read. Complete native blur/mosaic6/11/19/40/41/50/51 timelines5940/6CC0/7220/74D0/7740/E1D0/E490 and helpers02560/1F80/2110/1900/116C0/11A90 read before dispatch. Blind7/8/9 full5AF0/5D30/5F70 and geometric32/33/43/44/48 BF80/C190/A050/A230/E800 plus3CF0 C/raw destination-register flow read.",
+    "native": "Zero type OR zero duration routes actual retained scene Update. Native1..5 plus12/13/45/46 retain original PC while capturing actual old WindowSurface and hidden current scene. Active frames are immutable shared operations. Native return0 normal/1 key skip differs publicC success1. Enter/Ctrl/left-mouse flags clear at begin and optional skip is sampled after duration expiry check. Both expiry/skip finalize through actual new scene presentation, matching61B0 redraw; temporary fade buffers do not become permanent scene state. Mask18 uses native16-step coverage lookup and42 uses511-progress threshold, with old mask retained on the proven absent-alpha branch only after actual source payload decode. Quake setters retain all five original fields; QuakeScreen runs a temporary cross-shake policy with black background and void return, preserving persistent settings. Effect27 uses prior WindowSurface backdrop and current scene. Native CRT srand(timer) starts each shake; shared MSVC sequence consumes only nonzero-axis samples. Clock32 wrapping, binary32 decay, unsigned wrapping angular phase and truncating signed movement are explicit. Every natural expiry now publishes the actual endpoint, waits the native1ms presentation interval, then publishes61B0 new-scene redraw before ACK; black/white endpoints are not skipped. Key skip omits endpoint as original. Zero-time QuakeScreen retains void/two-stage-final semantics, unlike zero-time Effect Update. Blind9 is union of horizontal/vertical strips, not225 intersecting cells. TV/side-squeeze/source-window quadratic zoom use original integer frame sizes and nearestQ8 origin/step before sampling.",
+    "shared": "All bitmap work is existing ImageMetadata/Canvas capture, fixed weighted transition, RGB normalized Byte255Nearest and LinearGradientByte workers. Crossfade selects explicit original default MMX four-RGB-pixel Q7 groups plus scalar Q8 tails; no x86 code executes. Native brightness uses independent round(product/255) lookup contributions. Directional transitions use a moving254-sample band, one cropped alpha-ramp source, immutable RGB copies and one shared normalized blend rather than a VM-private scanline compositor. Native even-window11/19 uses independent shared BoxBlurSpan[-before,after); HD40/41 and blur50/51 retain odd2r+1 axis clamping/truncation and ordered horizontal-then-vertical passes via BoxBlurClamped. Mosaic6 uses shared NearestCellSample center-aligned grid top-left samples (not BlockAverage or a giant private rectangle list). All cases preserve common asynchronous resource/PC/final-scene lifecycle. Three blind variants use at most32 clipped immutable RGB-copy regions. Geometric sampling reuses shared PiecewiseResample with exact Q8-to-Q16 representation, zero-step or inferred bilinear sampling is never substituted. No private raster loop, geometry renderer or alternate scene framebuffer. ScanlineAffineNearest is an independent reusable shared two-image Raster operation with bounded row metadata, checked wide or explicit signed32 coordinate wrapping, row cancellation and existing Copy/CopyRgb/mask math; Runtime admits it only in the correct Raster context and charges retained coefficients. TileReveal is a reusable bounded per-cell strict-threshold two-image worker; RadialAngleLookup is a reusable explicit-origins/radius-angle nearest warp. SequenceRng.advance adds bounded logarithmic exact affine skip-ahead, preserving the existing serialized LCG state/next contract. All new metadata contributes to Runtime image admission budgets.",
+    "ownership": "One bounded retained native call; capture jobs, frozen resources and transient frame jobs cancel on close/Halt/fatal/Reset. Each complete shared frame publishes once to NativeCg canonical WindowSurface. No private framebuffer, renderer, guest GPU pointer or cloned engine clock. Task completion never advances a different native PC.",
+    "limits": "Duration<=3600000ms, shared image/decode/graph limits, explicit signed-range preflight for native directional clock products and shake logical coordinates<=16384. Original default MMX arithmetic is a defined portable profile; startup-registry MMX/SSE switching and x87 transcendental bit identity are not asserted. First partial-mask uncovered coverage is deterministically zero-initialized as an authorized repair of original uninitialized bytes; subsequent partial updates preserve old tail coverage. This is explicitly not a claim about original undefined pixels. Optional DPSACT2.ADE mask observers are not hosted. Remaining nonenumerated Effect types remain explicit unsupported; public unimplemented-type blur fallback is never treated as implementation. Native even-window spans<=32768, explicit rejection of original mosaic duration1 zero division, tiny undefined odd-blur axes, and oversized odd-duration power-of-two windows. HD11/19/40/41 duration<=1 follows proven immediate-final-copy rather than submitting an empty blur. Other unenumerated transitions/geometry remain unsupported. Geometric TV duration1 original zero-division and timeline multiplication overflow outside monotonic defined source range fail explicitly. Star/polygon/particle/page and other unenumerated families remain visible unsupported. Radial53 duration1 original divide-by-zero remains explicit unsupported. Nonimplemented17Effectselectors remain explicit failures, not fallback blur.",
+    "acceptance": "Parent targeted runtime-feature check66599 passed blind/geometry/endpoint/partial-mask compilation. Newly registered Window/map/presentation/WP repair, native20..23 rotation,10/30 feedback and52double rotation and24tile dissolve with sharedScanlineAffineNearest/TileReveal/SequenceRng.advance plus53RadialAngleLookup await next concentrated parent release check and API regeneration. No tests, game, GPU, frame or repaired-file roundtrip result is claimed.",
+    "rotation": "Native20/21/22/23 use complete A420/A5F0/A7B0/A980 and3730/39E0 C/asm: binary32 angle/scale, exact per-row truncated16.16 origins, signed32 low-word accumulation, nearest integer texels and old/new fallback direction. Shared ScanlineAffineNearest owns raster traversal. The helper scale<.01 early-return keeps the actual last completed immutable frame, including incoming time0, without clearing or switching to the new scene. Portable binary64 trig is explicit, not an x87 transcendental-bit equivalence claim.",
+    "feedback": "Native10/30 use complete62B0/6500/2860/2E70/19F0/1B80/01000:35%-35%-30% phase boundaries, separately quantized8.8 zoom or per-row16.16 rotating source samples. Each frame consumes the previous completed destination. Shared RGB tables implement source>>4, Byte255 nearest destination240 contribution, alpha-key fragment discard preserves all out-of-source destination bytes, and native MMX/scalar signed-delta interpolation closes the last phase toward the new scene. No private raster or captured device screen.",
+    "double_rotation": "Native52 complete67F0/30F0 C and raw assembly: scratch initializes from original raw WindowSurface,40%-40%-20% timeline, distinct scale curves (first curve has no+1), two sequential rotated contributions at angle and binary32(-2*angle), nearest LUT240 destination/LUT15 source, out-of-source preservation. Scratch equals displayed content until80%; one immutable anchor freezes that actual completed scratch before the last-phase native MMX/scalar crossfade toward new. It is not implemented as two independent images or iterative blending against already-crossfaded display. All samples/composites use shared engine operations.",
+    "block_dissolve": "Native24 complete AB50 raw assembly and3510: srand(nativeTimer), fill rounded PIXEL dimensions with CRT rand bytes, then compare table[y/16][x/16] strictly less than floor255*time/duration. Shared SequenceRng.advance consumes the original full sequence with bounded affine jump-ahead; only actually queried tile bytes are retained, not a native pixel buffer. Original row stride and final random state are preserved. Shared TileReveal performs one RGB-only two-image pass over caller-owned threshold cells; no per-tile image jobs or private raster.",
+    "radial": "Native53 complete11E80/172B0/17480/11E50: original1F80 current old/new byte mix precedes radius-indexed angular sampling. Native triangle amplitude is stored binary32; integer degree table uses bounded original max radius. Radius center(w/2,h/2), rotation vector origin(w/2,h/2-1), y-up transform and source center(w/2,h/2) remain distinct. Shared RadialAngleLookup computes integer floor radius, binary32 trig lookup, nearest ties-even point samples and source-edge clamp on its cancellable worker. The original name table calls it VWAVE_SCROLL_CROSSFADE, but the actual native kernel is radial angular deformation; it is not substituted with an ordinary sine-wave shader."
+  },
+  "native_window_and_wallpaper": {
+    "source": "Complete native SACT2 GetSurface79B0/7A60 (special raw-1 shortcut), SactEngine5180/5750/4B20/6080/61B0/05870/09AF0, WP_GetSP64D0 full C/asm and helper05810. Original modules statically read, not executed. Separate native sprite-map/graphics-provider behavior takes precedence over simplified public main-texture alias.",
+    "window_boundary": "NativeCg current_window is an immutable engine raw-buffer lease; presented owns a separate generation sampled by visibleLayer16. DrawGraph(-1) writes current only. Actual Update/Effect/Logo publish display explicitly. A retained old display never changes because new raw pixels are prepared. Both leases stay live until their final logical use; exact published paths feed existing Reset retirement.",
+    "sprite_boundary": "Sprites owns raw graphics(-1) metadata independently of ordinary map entries. The native map starts empty. SP_Create/FromFile can create a negative map entry; that entry uses its own hidden-scene MAIN_SPRITE layer and cannot resize/rebind/move/show the physical output. Native4B20 new-record show=true is retained. F1E0 SetShow n<1 returnsfalse; numericSetCG requires positive target+CG while FromFile retains its distinct unguarded map lookup. This is not a blanket negative-ID prohibition.",
+    "font_boundary": "07120 appends glyph objects to a sprite record, and05870/09A80 overlays them only during scene rendering. Glyphs are not baked into that map base or raw physical WindowSurface. Graph text writes raw graphics pixels; SACT retained text remains separate map children. SP_SaveCG base-resource behavior still excludes the independent glyph list.",
+    "wp_defined": "WP_GetSP prepares actual backdrop RGB over current initialized raw window: no wallpaper fills selected RGB colour, smaller wallpaper copies only covered RGB and preserves current tails. Two immutable engine jobs prepare raw result and opaque target. One owner publication batch installs the map target and raw lease together; visibleLayer16 remains unchanged. Existing target position/z/show/brightness/text metadata remain. Full native dirty invalidation is retained by existing full-scene Update capture.",
+    "wp_repair": "Original64D0 allocates the target, then mistakenly passes WindowSurface as05810 destination, leaving every new target pixel undefined. Owner-authorized deterministic repair initializes target to the completed backdrop result as an opaque RGB plane; original defined raw-window side effect is preserved. Code explicitly marks repair and never claims original undefined pixels had these bytes.",
+    "ownership": "Generated paths are bounded shared Image publications, with explicit current/display/map ownership and retryable retirement. Logo pre-Init output is retained through SACT initialization. Reset still removes hidden BACK_SCENE plus display16 and retires all exact image paths; peers/window/input are not replaced. No VM-private pixel plane, compositor, font rasterizer or device pointer.",
+    "acceptance": "Source registered, concentrated parent release check pending. No tests, games, window/GPU behavior or repaired original-file roundtrip executed.",
+    "surface_lifecycle": "Complete052A0/6630/66D0/69B0 inspected in original SactEngine C and raw assembly. Numeric SetCG (after its positive wrapper guard) and FromFile clear an existing map record base and complete glyph vector BEFORE lookup, including ordinary failed/empty-file return0; native text home/position/style and show/opacity/brightness/position remain. One shared parent/glyph-removal batch clears the retained scene, then immutable map/glyph paths retire. Create69B0 deliberately preserves glyph records while replacing only the base; it does not use this preclear. Raw provider(-1), last-presented frame and an independent negative map entry remain distinct."
+  },
+  "completion_2026_11_09": {
+    "mode": "adopt",
+    "public_research": [
+      {
+        "repository": "https://github.com/nunuhara/alice-tools",
+        "commit": "f05d332bb9c9db14af6690fcd822de063d580dba",
+        "license": "GPL-2.0-or-later",
+        "use": "Complete public source inspected as tooling reference; no runtime/code imported."
+      },
+      {
+        "repository": "https://github.com/kichikuou/sys4lang",
+        "commit": "355035d6c55587a8231da9a064daef8551807f9b",
+        "license": "GPL-2.0-or-later",
+        "language": "OCaml",
+        "use": "Format/compiler research only; not an independent Rust runtime."
+      }
+    ],
+    "native_evidence": "NATIVE_SEMANTICS.md; reviewed module identities above; original files read only, never executed or distributed. Complete wrapper/helper paths and corrected Graph indirect-call stack frames inspected before geometry adoption.",
+    "shared_capabilities": [
+      "RGB-only screen/multiply byte tables and destination-reading wgpu modes",
+      "rational area reduction and stored Bernstein progress",
+      "ByteRaster line/wrap/rotation, AxisProjection and TriangleRaster",
+      "PCM analysis, positive-sign RDFT, cached Hann window",
+      "source-layout PCM queries with scoped handles, worker cancellation, retained result budget"
+    ],
+    "coverage": "351 declared HLL names have scoped semantic routes, not all parameter domains. AINv5 layout metadata273,29 names without executor routes; CODE126 distinct names includes ENDFUNC/EOF metadata markers.",
+    "not_claimed": "GPU execution, original code execution, complete gameplay, x87/MMX/SSE bit identity, compressed-source original PCM inspection, enabled gamepads, all clipping/alias domains, original save completeness.",
+    "final_field_review": "2026-11-10 complete SACT F080/F130 to SactEngine7F20/7FA0 and getters6FE0/7000 proves+32 blend_rate,+36 brightness. 5870 Screen uses blend_rate/ignores brightness; Multiply draws only at blend_rate255 and ignores brightness. Corrected earlier swapped projection. Invalid wrapper range returns0 before lazy declaration; valid brightness creates native metadata."
+  }
+}

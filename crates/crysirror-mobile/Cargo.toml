@@ -1,0 +1,28 @@
+[package]
+name = "crysirror-mobile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+crysirror-input-settings = { path = "../crysirror-input-settings", default-features = false }
+crysirror-desktop = { path = "../crysirror-desktop", default-features = false, features = ["audio", "embedded-host"] }
+anyhow.workspace = true
+serde_json.workspace = true
+wgpu.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+crysirror-core.workspace = true
+crysirror-network.workspace = true
+jni = "0.21.1"
+ndk-sys = "0.6"
+ndk-context = "0.1.1"
+raw-window-handle = "0.6"
+# stderr never reaches logcat, so every adapter `log::warn!` was invisible on
+# device. Route the shared log facade to logcat and keep stderr for desktop.
+log = "0.4"
+android_logger = "0.14"

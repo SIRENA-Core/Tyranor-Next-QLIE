@@ -1,0 +1,18 @@
+[package]
+name = "crysirror-kag"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+description = "KAG scenario parser and execution state for CrySirror"
+autoexamples = false
+autobenches = false
+
+[lib]
+doctest = false
+
+[lints.rust]
+warnings = "allow"
+
+[dependencies]
+crysirror-tjs2.workspace = true

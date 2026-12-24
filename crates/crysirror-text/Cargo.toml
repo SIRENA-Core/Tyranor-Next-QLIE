@@ -1,0 +1,28 @@
+[package]
+name = "crysirror-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+crysirror-core.workspace = true
+crysirror-image.workspace = true
+anyhow.workspace = true
+log = "0.4"
+encoding_rs = "0.8"
+ab_glyph.workspace = true
+blake3.workspace = true
+serde.workspace = true
+rustybuzz = "=0.20.1"
+brotli-decompressor = "=5.0.3"
+miniz_oxide = "=0.8.9"
+unicode-bidi = "=0.3.18"
+unicode-bidi-mirroring = "=0.4.0"
+unicode-properties = { version = "=0.1.4", default-features = false, features = ["general-category"] }
+unicode-linebreak = "=0.1.5"
+unicode-segmentation = "=1.13.3"
+unicode-script = "=0.5.8"
+
+[dev-dependencies]
+image.workspace = true

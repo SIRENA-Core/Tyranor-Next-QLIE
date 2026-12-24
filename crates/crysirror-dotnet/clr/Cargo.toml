@@ -1,0 +1,30 @@
+[package]
+name = "crysirror-clr"
+version = "0.2.0-dev.36"
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Rust managed execution core used by crysirror-dotnet"
+autobins = false
+
+[lib]
+name = "unity_clr"
+# The original unit harness requires the dev36 external validation corpus.
+test = false
+doctest = false
+
+[[bin]]
+name = "crysirror-clr"
+path = "src/main.rs"
+test = false
+
+[features]
+portable-atomic-fallback = []
+single-threaded = []
+
+[target.'cfg(all(any(target_arch = "aarch64", target_arch = "x86_64"), any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "android")))'.dependencies]
+memmap2 = "0.9.12"
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+sha2 = "0.10.9"
+blake3.workspace = true
+object = { version = "0.39.1", default-features = false, features = ["read_core","macho","unaligned"] }

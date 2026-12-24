@@ -1,0 +1,27 @@
+[package]
+name = "crysirror-dotnet"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+description = "ECMA-335 metadata, static initializer evaluation and opt-in managed IL execution"
+autoexamples = false
+autobenches = false
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+crysirror-il2cpp = { workspace = true, default-features = false }
+
+[dependencies.crysirror-clr]
+path = "clr"
+optional = true
+
+[features]
+managed-runtime = ["dep:crysirror-clr"]
+
+[[test]]
+name = "unity_bridge"
+required-features = ["managed-runtime"]
