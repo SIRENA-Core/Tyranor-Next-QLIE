@@ -1,37 +1,72 @@
 plugins { id("com.android.application") }
+
+// Release signing material comes from the environment so CI can sign without
+// committing a keystore. Local builds without these variables stay unsigned.
+val ciKeystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+val ciKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val ciKeyAlias = System.getenv("ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val ciKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasReleaseSigning = listOf(
+    ciKeystoreFile,
+    ciKeystorePassword,
+    ciKeyAlias,
+    ciKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
-    namespace = "org.crysirror.player"
+    namespace = "com.tyranor.next.qlie"
     compileSdk = 36
+
     defaultConfig {
-        applicationId = "org.crysirror.player"
+        applicationId = "com.tyranor.next.qlie"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
-        testInstrumentationRunner = "org.crysirror.player.NativeHostInstrumentation"
-        ndk { abiFilters += (project.findProperty("crysirrorAbis") as String? ?: "arm64-v8a").split(',') }
-        manifestPlaceholders["crysirrorAppLabel"] = "CrySirror"
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk {
+            abiFilters += (project.findProperty("crysirrorAbis") as String? ?: "arm64-v8a").split(',')
+        }
+        manifestPlaceholders["qlieAppLabel"] = "Tyranor Next QLIE"
     }
-    // gradle :app:connectedReleaseAndroidTest -PcrysirrorHostTest=true
-    testBuildType = "release"
-    buildTypes { release {
-        isMinifyEnabled = false
-        val suffix = (project.findProperty("crysirrorReleaseIdSuffix") as String?)?.trim().orEmpty()
-        if (suffix.isNotEmpty()) {
-            applicationIdSuffix = suffix
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("ciRelease") {
+                storeFile = file(ciKeystoreFile!!)
+                storePassword = ciKeystorePassword
+                keyAlias = ciKeyAlias
+                keyPassword = ciKeyPassword
+            }
         }
-        val label = (project.findProperty("crysirrorReleaseLabel") as String?)?.trim().orEmpty()
-        if (label.isNotEmpty()) {
-            manifestPlaceholders["crysirrorAppLabel"] = label
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            val suffix = (project.findProperty("crysirrorReleaseIdSuffix") as String?)?.trim().orEmpty()
+            if (suffix.isNotEmpty()) {
+                applicationIdSuffix = suffix
+            }
+            val label = (project.findProperty("crysirrorReleaseLabel") as String?)?.trim().orEmpty()
+            if (label.isNotEmpty()) {
+                manifestPlaceholders["qlieAppLabel"] = label
+            }
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("ciRelease")
+            } else if (project.findProperty("crysirrorReleaseSign") == "debug") {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
-        // Opt-in local instrumentation / coexisting local release signing;
-        // default distributable Release stays unsigned.
-        if (project.findProperty("crysirrorHostTest") == "true"
-            || project.findProperty("crysirrorReleaseSign") == "debug"
-        ) {
-            signingConfig = signingConfigs.getByName("debug")
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDirs("../../../target/platform/android/jniLibs")
         }
-    } }
-    sourceSets { getByName("main") { jniLibs.srcDirs("../../../target/platform/android/jniLibs") } }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
 }

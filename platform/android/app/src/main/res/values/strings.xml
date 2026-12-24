@@ -1,0 +1,37 @@
+<resources>
+    <string name="launch_from_tyn">Launch this game from Tyranor Next.</string>
+    <string name="invalid_protocol">The QLIE request must use protocol version 1.</string>
+    <string name="update_required">Update the QLIE host to launch this game.</string>
+    <string name="wrong_engine">The request is for a different engine.</string>
+    <string name="missing_directory">GAME_DIR is missing or invalid.</string>
+    <string name="shared_storage_required">Select a game directory on shared storage.</string>
+    <string name="storage_permission">QLIE needs to read the game directory. Allow access to all files, then return.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="unreadable_directory">Cannot read the game directory.</string>
+    <string name="state_dir_failed">Cannot create the state directory.</string>
+    <string name="launch_failed">QLIE launch failed</string>
+    <string name="return_to_tyn">Return to TYN</string>
+    <string name="engine_error">QLIE engine error</string>
+    <string name="loading">Loading…</string>
+    <string name="waiting_surface">Waiting for display…</string>
+    <string name="paused">Paused</string>
+    <string name="controls_handle_desc">Game controls. Drag to dock on any edge.</string>
+    <string name="controls_dismiss">Dismiss controls</string>
+    <string name="controls_touch">Touch</string>
+    <string name="controls_mouse">Mouse</string>
+    <string name="controls_hint_touch">Tap to click where you touch\nSlide a finger to drag</string>
+    <string name="controls_hint_mouse">Tap to click · Hold to drag\nTwo fingers to right-click or scroll</string>
+    <string name="controls_gamepad">Virtual gamepad</string>
+    <string name="controls_gamepad_on">Virtual gamepad, on</string>
+    <string name="controls_gamepad_off">Virtual gamepad, off</string>
+    <string name="controls_input_settings">Input settings</string>
+    <string name="controls_game_menu">Game menu</string>
+    <string name="controls_close_game">Return to TYN</string>
+    <string name="controllers_title">Controllers and keyboard</string>
+    <string name="controllers_done">Done</string>
+    <string name="controllers_help">Connected controllers and hardware keyboard. Tap a mapping, then press a new button or move an axis. Identical models use separate profile slots; choose the same slot after reconnecting. Profiles do not assign players.</string>
+    <string name="controllers_profile_slot">Profile slot %1$d</string>
+    <string name="controllers_cancel_capture">Cancel capture / conflict</string>
+    <string name="controllers_swap">Swap conflicting controls</string>
+    <string name="controllers_defaults">Restore selected defaults</string>
+</resources>

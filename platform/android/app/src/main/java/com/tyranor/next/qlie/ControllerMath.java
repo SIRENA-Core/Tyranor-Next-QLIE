@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-package org.crysirror.player;
+package com.tyranor.next.qlie;
+
 /** Pure normalization shared by live Android input and host-side tests. Y is up. */
-final class ControllerMath {
-    static float axis(float value, float min, float max, float flat, boolean trigger, boolean invert) {
+public final class ControllerMath {
+    private ControllerMath() {}
+
+    public static float axis(float value, float min, float max, float flat, boolean trigger, boolean invert) {
         if (!Float.isFinite(value) || !Float.isFinite(min) || !Float.isFinite(max) || max <= min) return 0;
         float result;
         if (trigger) result = (value - min) / (max - min);

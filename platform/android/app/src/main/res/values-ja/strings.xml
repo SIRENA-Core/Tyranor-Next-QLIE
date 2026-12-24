@@ -1,0 +1,37 @@
+<resources>
+    <string name="launch_from_tyn">Tyranor Next からゲームを起動してください。</string>
+    <string name="invalid_protocol">QLIE 起動リクエストはプロトコルバージョン 1 である必要があります。</string>
+    <string name="update_required">このゲームを起動するには QLIE ホストを更新してください。</string>
+    <string name="wrong_engine">別のエンジン向けのリクエストです。</string>
+    <string name="missing_directory">GAME_DIR が未指定または無効です。</string>
+    <string name="shared_storage_required">共有ストレージ上のゲームディレクトリを指定してください。</string>
+    <string name="storage_permission">ゲームディレクトリを読み取るため、「すべてのファイルへのアクセス」を許可してから戻ってください。</string>
+    <string name="open_settings">設定を開く</string>
+    <string name="unreadable_directory">ゲームディレクトリを読み取れません。</string>
+    <string name="state_dir_failed">状態ディレクトリを作成できません。</string>
+    <string name="launch_failed">QLIE の起動に失敗しました</string>
+    <string name="return_to_tyn">TYN に戻る</string>
+    <string name="engine_error">QLIE エンジンエラー</string>
+    <string name="loading">読み込み中…</string>
+    <string name="waiting_surface">表示待機中…</string>
+    <string name="paused">一時停止中</string>
+    <string name="controls_handle_desc">ゲーム操作パネル。ドラッグで画面端に吸着できます。</string>
+    <string name="controls_dismiss">操作パネルを閉じる</string>
+    <string name="controls_touch">タッチ</string>
+    <string name="controls_mouse">マウス</string>
+    <string name="controls_hint_touch">タップで直接クリック\nスライドでドラッグ</string>
+    <string name="controls_hint_mouse">タップでクリック · 長押しでドラッグ\n二本指で右クリックまたはスクロール</string>
+    <string name="controls_gamepad">仮想ゲームパッド</string>
+    <string name="controls_gamepad_on">仮想ゲームパッド、オン</string>
+    <string name="controls_gamepad_off">仮想ゲームパッド、オフ</string>
+    <string name="controls_input_settings">入力設定</string>
+    <string name="controls_game_menu">ゲームメニュー</string>
+    <string name="controls_close_game">TYN に戻る</string>
+    <string name="controllers_title">コントローラーとキーボード</string>
+    <string name="controllers_done">完了</string>
+    <string name="controllers_help">接続中のコントローラーとハードウェアキーボード。項目をタップして新しいボタンや軸を入力してください。同一モデルでは別スロットを使用できます。</string>
+    <string name="controllers_profile_slot">プロファイルスロット %1$d</string>
+    <string name="controllers_cancel_capture">入力待ち / 競合をキャンセル</string>
+    <string name="controllers_swap">競合する割り当てを入れ替え</string>
+    <string name="controllers_defaults">デフォルトに戻す</string>
+</resources>

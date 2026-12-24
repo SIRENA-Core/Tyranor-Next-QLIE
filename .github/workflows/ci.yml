@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  host-jvm-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run QLIE host JVM contract and math tests
+        run: |
+          mkdir -p target/host-tests
+          javac -encoding UTF-8 -d target/host-tests \
+            platform/android/app/src/main/java/com/tyranor/next/qlie/QlieContract.java \
+            platform/android/app/src/main/java/com/tyranor/next/qlie/QlieSettings.java \
+            platform/android/app/src/main/java/com/tyranor/next/qlie/QlieLaunchRequest.java \
+            platform/android/app/src/main/java/com/tyranor/next/qlie/QlieRunningGame.java \
+            platform/android/app/src/main/java/com/tyranor/next/qlie/ControllerMath.java \
+            platform/android/tests/QlieHostContractTest.java \
+            platform/android/tests/ControllerMathTest.java
+          java -cp target/host-tests com.tyranor.next.qlie.QlieHostContractTest
+          java -cp target/host-tests com.tyranor.next.qlie.ControllerMathTest
+
+  rust-qlie-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check crysirror-mobile and run QLIE core tests
+        run: |
+          cargo check -p crysirror-mobile
+          cargo test -p crysirror-qlie -p crysirror-formats-arc -p crysirror-launch -p crysirror-desktop -p crysirror-image -p crysirror-audio -p crysirror-input-settings -p crysirror-translation --lib
+          cargo test -p crysirror-qlie --tests

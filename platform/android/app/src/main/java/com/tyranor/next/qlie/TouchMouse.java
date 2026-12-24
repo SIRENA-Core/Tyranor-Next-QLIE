@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-package org.crysirror.player;
+package com.tyranor.next.qlie;
 
 import android.util.SparseBooleanArray;
 import android.view.MotionEvent;
 import android.view.View;
 import org.json.JSONObject;
 
-/** Relative input only. The game owns pointer feedback. */
+/** Relative trackpad input. The game owns pointer feedback. */
 final class TouchMouse {
     private final View view;
     private final MobileControllers input;
@@ -27,15 +27,12 @@ final class TouchMouse {
     }
 
     void setEnabled(boolean value) {
-        if (value == enabled)
-            return;
+        if (value == enabled) return;
         enabled = value;
         view.removeCallbacks(hold);
         contacts = 0;
-        if (enabled)
-            sync();
-        else
-            input.request("trackpad", "phase", "disable");
+        if (enabled) sync();
+        else input.request("trackpad", "phase", "disable");
     }
 
     void surface(int width, int height) {
@@ -47,52 +44,55 @@ final class TouchMouse {
     void sync() {
         view.removeCallbacks(hold);
         contacts = 0;
-        if (enabled)
-            send("sync", 0, 0, 0, 0);
+        if (enabled) send("sync", 0, 0, 0, 0);
     }
 
     void cancel() {
         view.removeCallbacks(hold);
         contacts = 0;
-        if (enabled)
-            send("cancel", 0, 0, 0, 0);
+        if (enabled) send("cancel", 0, 0, 0, 0);
     }
 
     private void send(String phase, int count, float cx, float cy, long time) {
-        int w = view.getWidth(), h = view.getHeight();
-        if (!enabled || w < density || h < density)
-            return;
-        int pw = surfaceWidth > 0 ? surfaceWidth : w, ph = surfaceHeight > 0 ? surfaceHeight : h;
-        JSONObject r = input.request("trackpad", "phase", phase, "count", count, "ms", time, "x",
-            cx / density, "y", cy / density, "width", w / density, "height", h / density, "pixelWidth",
-            pw, "pixelHeight", ph);
-        if (!r.has("x"))
-            return;
+        int w = view.getWidth();
+        int h = view.getHeight();
+        if (!enabled || w < density || h < density) return;
+        int pw = surfaceWidth > 0 ? surfaceWidth : w;
+        int ph = surfaceHeight > 0 ? surfaceHeight : h;
+        JSONObject r = input.request(
+            "trackpad",
+            "phase", phase,
+            "count", count,
+            "ms", time,
+            "x", cx / density,
+            "y", cy / density,
+            "width", w / density,
+            "height", h / density,
+            "pixelWidth", pw,
+            "pixelHeight", ph
+        );
+        if (!r.has("x")) return;
         int delay = r.optInt("holdMs");
-        if (delay > 0)
-            view.postDelayed(hold, delay);
+        if (delay > 0) view.postDelayed(hold, delay);
     }
 
     void route(MotionEvent event, SparseBooleanArray buttons) {
-        int count = 0, action = event.getActionMasked();
+        int count = 0;
+        int action = event.getActionMasked();
         boolean lift = action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP;
         float cx = 0, cy = 0;
         for (int i = 0; i < event.getPointerCount(); i++) {
-            if ((lift && event.getActionIndex() == i) || buttons.get(event.getPointerId(i)))
-                continue;
+            if ((lift && event.getActionIndex() == i) || buttons.get(event.getPointerId(i))) continue;
             count++;
             cx += event.getX(i);
             cy += event.getY(i);
         }
-        if (contacts == 0 && count == 0)
+        if (contacts == 0 && count == 0) return;
+        if (contacts == 0 && action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN) {
             return;
-        // After cancellation, ignore still-down fingers until a fresh contact.
-        if (contacts == 0 && action != MotionEvent.ACTION_DOWN
-            && action != MotionEvent.ACTION_POINTER_DOWN)
-            return;
+        }
         contacts = count;
-        if (count != 1)
-            view.removeCallbacks(hold);
+        if (count != 1) view.removeCallbacks(hold);
         send("sample", count, cx / Math.max(count, 1), cy / Math.max(count, 1), event.getEventTime());
     }
 }

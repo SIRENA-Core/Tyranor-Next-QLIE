@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package org.crysirror.player;
+package com.tyranor.next.qlie;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -15,7 +15,7 @@ final class TouchGamepad extends View {
         void send(float x, float y, boolean down);
     }
 
-    private final MainActivity activity;
+    private final QliePlayerActivity activity;
     private final MobileControllers input;
     private final Pointer pointer;
     final TouchMouse mouse;
@@ -35,24 +35,26 @@ final class TouchGamepad extends View {
         Key(JSONObject key, float density) {
             label = key.optString("label");
             bit = key.optInt("bit");
-            x = (float)key.optDouble("x") * density;
-            y = (float)key.optDouble("y") * density;
-            radius = (float)key.optDouble("radius") * density;
+            x = (float) key.optDouble("x") * density;
+            y = (float) key.optDouble("y") * density;
+            radius = (float) key.optDouble("radius") * density;
         }
     }
 
-    TouchGamepad(MainActivity activity, MobileControllers input, Pointer pointer) {
+    TouchGamepad(QliePlayerActivity activity, MobileControllers input, Pointer pointer) {
         super(activity);
         this.activity = activity;
         this.input = input;
         this.pointer = pointer;
-        mouse = new TouchMouse(this,input);
+        mouse = new TouchMouse(this, input);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setFakeBoldText(true);
         setVisibility(INVISIBLE);
     }
 
-    boolean isShownOnScreen() {return enabled;}
+    boolean isShownOnScreen() {
+        return enabled;
+    }
 
     boolean setShown(boolean show) {
         if (enabled == show) return enabled;
@@ -78,26 +80,32 @@ final class TouchGamepad extends View {
         invalidate();
     }
 
-    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         cancelTouches();
         mouse.sync();
         keys = new Key[0];
         float density = getResources().getDisplayMetrics().density;
         if (w < density || h < density) return;
-        JSONObject layout = activity.mobileCommand(MainActivity.object("op","mobile_input",
-            "kind","touch_layout","width",w/density,"height",h/density));
+        JSONObject layout = activity.mobileCommand(QliePlayerActivity.object(
+            "op", "mobile_input",
+            "kind", "touch_layout",
+            "width", w / density,
+            "height", h / density
+        ));
         JSONArray list = layout.optJSONArray("keys");
         if (list == null) {
             activity.inputError(layout.optString("error", "Touch layout unavailable"));
             return;
         }
         keys = new Key[list.length()];
-        for (int i=0; i<keys.length; i++) keys[i] = new Key(list.optJSONObject(i), density);
+        for (int i = 0; i < keys.length; i++) keys[i] = new Key(list.optJSONObject(i), density);
     }
 
-    @Override protected void onDraw(Canvas canvas) {
+    @Override
+    protected void onDraw(Canvas canvas) {
         if (!enabled) return;
-        for (Key key: keys) {
+        for (Key key : keys) {
             boolean active = (held & key.bit) != 0;
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(active ? 0xe6aceaff : 0x88101824);
@@ -109,15 +117,16 @@ final class TouchGamepad extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(active ? 0xff102030 : 0xffffffff);
             paint.setTextSize(key.radius * (key.label.length() > 2 ? 0.48f : 0.86f));
-            canvas.drawText(key.label, key.x, key.y - (paint.ascent()+paint.descent())/2, paint);
+            canvas.drawText(key.label, key.x, key.y - (paint.ascent() + paint.descent()) / 2, paint);
         }
     }
 
     private int hit(float x, float y) {
         if (!enabled) return 0;
-        for (Key key: keys) {
-            float dx=x-key.x, dy=y-key.y;
-            if (dx*dx + dy*dy <= key.radius*key.radius) return key.bit;
+        for (Key key : keys) {
+            float dx = x - key.x;
+            float dy = y - key.y;
+            if (dx * dx + dy * dy <= key.radius * key.radius) return key.bit;
         }
         return 0;
     }
@@ -137,7 +146,6 @@ final class TouchGamepad extends View {
         pointerId = -1;
     }
 
-    // Called on the SurfaceView so empty space and buttons share a single gesture stream.
     boolean route(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_CANCEL) {
@@ -154,7 +162,7 @@ final class TouchGamepad extends View {
         boolean lifting = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP;
         if (lifting) fingers.delete(changed);
         int mask = 0;
-        for (int i=0; i<event.getPointerCount(); i++) {
+        for (int i = 0; i < event.getPointerCount(); i++) {
             int id = event.getPointerId(i);
             if (fingers.get(id)) mask |= hit(event.getX(i), event.getY(i));
             if (id == pointerId) {
@@ -165,7 +173,7 @@ final class TouchGamepad extends View {
                 if (release) pointerId = -1;
             }
         }
-        if (mouse.enabled()) mouse.route(event,fingers);
+        if (mouse.enabled()) mouse.route(event, fingers);
         update(mask);
         return true;
     }
