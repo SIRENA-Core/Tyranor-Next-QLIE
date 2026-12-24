@@ -1,3 +1,0 @@
-// SPDX-License-Identifier: MPL-2.0
-#define LITE_SKINNED
-#include "lite_shadow_vertex.cgh"

@@ -588,11 +588,6 @@ struct Voice {
     pause_after_fade: bool,
     resume_after: Option<ScheduledResume>,
     lowpass: StereoFrame,
-    acoustic: Option<crysirror_acoustics::spectrum::BandFilter>,
-    binaural: Option<crysirror_acoustics::binaural::BinauralVoice>,
-    binaural_pending: bool,
-    reflections: Option<crysirror_acoustics::reflection_dsp::EarlyReflections>,
-    reflection_pending: bool,
     source_ended: bool,
     tail_left: usize,
     tail_elapsed: usize,
@@ -660,11 +655,7 @@ fn finish_source(v: &mut Voice) {
     v.first_pass_complete = true;
     v.resume_after = None;
     v.source_ended = true;
-    v.tail_left = v
-        .binaural
-        .as_ref()
-        .map_or(0, |b| b.tail_frames())
-        .max(v.reflections.as_ref().map_or(0, |r| r.tail_frames()));
+    v.tail_left = 0;
     v.tail_elapsed = 0;
 }
 // Count all crossed ranges even when one resampled output step skips several
@@ -705,16 +696,6 @@ fn counted_boundary(v: &mut Voice, range: LoopPoints) {
         v.position = range.start as f64 + (v.position - range.end as f64) % extent;
     }
 }
-fn constrain_tail(v: &mut Voice) {
-    if v.source_ended {
-        let total = v
-            .binaural
-            .as_ref()
-            .map_or(0, |b| b.tail_frames())
-            .max(v.reflections.as_ref().map_or(0, |r| r.tail_frames()));
-        v.tail_left = v.tail_left.min(total.saturating_sub(v.tail_elapsed));
-    }
-}
 fn publish_seek(v: &mut Voice, frame: u64) {
     if let Some(sender) = &v.seek_sender {
         sender.complete(crate::seek_receipt::SourceSeekState::Ready { frame });
@@ -724,19 +705,10 @@ fn publish_seek(v: &mut Voice, frame: u64) {
     v.cursor.next = frame;
     v.position = frame as f64;
     v.lowpass = [0.; 2];
-    if let Some(filter) = &mut v.acoustic {
-        filter.reset_history();
-    }
-    if let Some(effect) = &mut v.reflections {
-        effect.reset();
-    }
     v.source_ended = false;
     v.rearmed_at_eof = false;
     v.tail_left = 0;
     v.tail_elapsed = 0;
-    if let Some(voice) = &mut v.binaural {
-        voice.reset();
-    }
 }
 #[derive(Clone, Copy, Default, Debug, Serialize)]
 pub struct MixStats {
@@ -1133,23 +1105,6 @@ impl Mixer {
             "invalid audio listener basis"
         );
         self.client(client)?;
-        for v in self
-            .voices
-            .iter_mut()
-            .flatten()
-            .filter(|v| v.handle.client == client)
-        {
-            if v.reflections.as_ref().is_some_and(|r| {
-                let q = &r.paths().query;
-                !r.is_tracked()
-                    && (q.listener != listener.position
-                        || q.listener_forward != listener.forward
-                        || q.listener_up != listener.up)
-            }) {
-                v.reflections = None;
-                constrain_tail(v);
-            }
-        }
         self.listeners.insert(client, listener);
         Ok(())
     }
@@ -1691,223 +1646,12 @@ impl Mixer {
             s.validate()?
         }
         let v = self.voice(client, h)?;
-        if v.spec.spatial.as_ref().map(|s| s.position) != spatial.as_ref().map(|s| s.position)
-            && v.reflections.as_ref().is_none_or(|r| !r.is_tracked())
-        {
-            v.reflections = None;
-            constrain_tail(v);
-        }
         v.spec.spatial = spatial;
         Ok(())
     }
     /// A voice's positional parameters (None when stereo or gone).
     pub fn spatial(&mut self, client: u32, h: VoiceHandle) -> Option<Spatial> {
         self.voice(client, h).ok().and_then(|v| v.spec.spatial.clone())
-    }
-    /// Hold an initial one-shot clock during worker preparation. Replacement of
-    /// an installed effect leaves its old source clock/effect running.
-    pub fn pending_reflections(&mut self, client: u32, h: VoiceHandle) -> Result<()> {
-        ensure!(
-            self.source_is_playing(client, h),
-            "reflection source has ended"
-        );
-        let v = self.voice(client, h)?;
-        ensure!(
-            !v.binaural_pending,
-            "wait for HRTF preparation before reflections"
-        );
-        v.reflection_pending = v.reflections.is_none();
-        Ok(())
-    }
-    pub fn cancel_reflection_preparation(&mut self, client: u32, h: VoiceHandle) -> Result<()> {
-        self.voice(client, h)?.reflection_pending = false;
-        Ok(())
-    }
-    pub fn direct_latency_frames(&self, client: u32, h: VoiceHandle) -> Result<usize> {
-        self.idle()?;
-        self.spec(client, h)?;
-        let v = self.voices[h.slot as usize].as_ref().unwrap();
-        ensure!(
-            !v.binaural_pending,
-            "wait for HRTF preparation before reflections"
-        );
-        Ok(v.binaural.as_ref().map_or(0, |b| b.latency_frames()))
-    }
-    pub fn set_reflections(
-        &mut self,
-        client: u32,
-        h: VoiceHandle,
-        effect: Option<crysirror_acoustics::reflection_dsp::EarlyReflections>,
-    ) -> Result<Option<crysirror_acoustics::reflection_dsp::EarlyReflections>> {
-        let rate = self.sample_rate();
-        let listener = self.listener(client);
-        let v = self.voice(client, h)?;
-        if let Some(effect) = &effect {
-            let q = &effect.paths().query;
-            ensure!(
-                effect.sample_rate() == rate
-                    && !v.binaural_pending
-                    && effect.direct_latency_frames()
-                        == v.binaural.as_ref().map_or(0, |b| b.latency_frames()),
-                "reflection sample rate/reference latency mismatch"
-            );
-            ensure!(
-                effect.is_tracked()
-                    || (v
-                        .spec
-                        .spatial
-                        .as_ref()
-                        .is_none_or(|s| s.position == q.source)
-                        && listener.position == q.listener
-                        && listener.forward == q.listener_forward
-                        && listener.up == q.listener_up),
-                "reflection captured pose changed"
-            );
-        }
-        v.reflection_pending = false;
-        let old = std::mem::replace(&mut v.reflections, effect);
-        constrain_tail(v);
-        Ok(old)
-    }
-    /// Initial tracked preparation can wait behind HRTF preparation without
-    /// consuming a one-shot's source. Both preparations remain independent jobs.
-    pub fn pending_tracked_reflections(&mut self, client: u32, h: VoiceHandle) -> Result<()> {
-        ensure!(
-            self.source_is_playing(client, h),
-            "reflection source has ended"
-        );
-        let v = self.voice(client, h)?;
-        v.reflection_pending = v.reflections.is_none();
-        Ok(())
-    }
-    pub fn reflection_plan_ready(&self, client: u32, h: VoiceHandle) -> Result<bool> {
-        self.idle()?;
-        self.spec(client, h)?;
-        Ok(self.voices[h.slot as usize]
-            .as_ref()
-            .unwrap()
-            .reflections
-            .as_ref()
-            .is_some_and(|r| r.is_tracked() && r.can_publish_plan()))
-    }
-    pub fn publish_reflection_plan(
-        &mut self,
-        client: u32,
-        h: VoiceHandle,
-        plan: crysirror_acoustics::reflection_dsp::ReflectionPlan,
-        crossfade_ms: u32,
-    ) -> Result<Option<crysirror_acoustics::reflection_dsp::ReflectionPlan>> {
-        ensure!(
-            self.direct_latency_frames(client, h)? == plan.direct_latency_frames(),
-            "reflection reference latency changed"
-        );
-        self.voice(client, h)?
-            .reflections
-            .as_mut()
-            .context("tracked reflection history is missing")?
-            .publish_plan(plan, crossfade_ms)
-    }
-    pub fn suppress_tracked_reflections(&mut self, client: u32, h: VoiceHandle) -> Result<()> {
-        if let Some(effect) = &mut self.voice(client, h)?.reflections {
-            if effect.is_tracked() {
-                effect.set_audible(false);
-            }
-        }
-        Ok(())
-    }
-    pub fn retire_reflection_plan(
-        &mut self,
-        client: u32,
-        h: VoiceHandle,
-    ) -> Result<Option<crysirror_acoustics::reflection_dsp::ReflectionPlan>> {
-        let v = self.voice(client, h)?;
-        let old = v.reflections.as_mut().and_then(|r| r.retire_plan());
-        constrain_tail(v);
-        Ok(old)
-    }
-    pub fn reflection_paths(
-        &self,
-        client: u32,
-        h: VoiceHandle,
-    ) -> Result<Option<&crysirror_acoustics::reflections::ReflectionPaths>> {
-        self.idle()?;
-        self.spec(client, h)?;
-        Ok(self.voices[h.slot as usize]
-            .as_ref()
-            .unwrap()
-            .reflections
-            .as_ref()
-            .map(|r| r.paths()))
-    }
-    /// Apply prepared direct-path frequency gains. No geometry queries or I/O
-    /// run in the mixer. Existing distance, pan, buses and envelopes still apply.
-    pub fn set_acoustic_gains(
-        &mut self,
-        client: u32,
-        h: VoiceHandle,
-        gains: Option<[f32; 3]>,
-    ) -> Result<()> {
-        let rate = self.config.sample_rate;
-        let voice = self.voice(client, h)?;
-        if let Some(gains) = gains {
-            ensure!(
-                voice.spec.spatial.is_some(),
-                "acoustic gains require a spatial voice"
-            );
-            if let Some(filter) = &mut voice.acoustic {
-                filter.set_gains(gains)?;
-            } else {
-                voice.acoustic = Some(crysirror_acoustics::spectrum::BandFilter::with_gains(
-                    rate, gains,
-                )?);
-            }
-        } else {
-            voice.acoustic = None;
-        }
-        Ok(())
-    }
-    /// Request asynchronous binaural preparation. Source/envelope clocks wait
-    /// for installation, so a short one-shot cannot disappear while workers run.
-    pub fn pending_binaural(&mut self, client: u32, h: VoiceHandle) -> Result<()> {
-        let v = self.voice(client, h)?;
-        ensure!(
-            v.spec.spatial.is_some(),
-            "binaural audio requires spatial voice"
-        );
-        v.binaural_pending = true;
-        Ok(())
-    }
-    /// Owner publication of worker-allocated convolution state. None restores
-    /// stereo panning. Existing ready state survives a rejected publication.
-    pub fn set_binaural(
-        &mut self,
-        client: u32,
-        h: VoiceHandle,
-        voice: Option<crysirror_acoustics::binaural::BinauralVoice>,
-    ) -> Result<()> {
-        let rate = self.config.sample_rate;
-        let v = self.voice(client, h)?;
-        if let Some(voice) = &voice {
-            ensure!(
-                v.spec.spatial.is_some() && voice.sample_rate() == rate,
-                "binaural voice sample rate/spatial mismatch"
-            );
-        }
-        let latency = voice.as_ref().map_or(0, |b| b.latency_frames());
-        if v.reflections
-            .as_ref()
-            .is_some_and(|r| r.direct_latency_frames() != latency)
-        {
-            if v.reflections.as_ref().is_some_and(|r| r.is_tracked()) {
-                v.reflections.as_mut().unwrap().set_audible(false);
-            } else {
-                v.reflections = None;
-            }
-        }
-        v.binaural = voice;
-        v.binaural_pending = false;
-        constrain_tail(v);
-        Ok(())
     }
     /// Validate a retained/parked transition without changing source or controls.
     pub fn validate_transport_active(&self,client:u32,h:VoiceHandle,active:bool)->Result<()> {
@@ -2566,8 +2310,6 @@ impl Mixer {
                     && v.spec.transport_active
                     && !v.spec.paused
                     && !v.rewind_hold
-                    && !v.binaural_pending
-                    && !v.reflection_pending
                     && !v.source_ended
                     && v.resume_after
                         .as_ref()
@@ -2646,9 +2388,7 @@ impl Mixer {
                     if retained::tick_inactive(v) {*slot=None;}
                     continue;
                 }
-                if v.binaural_pending
-                    || v.reflection_pending
-                    || v.seek
+                if v.seek
                         .as_ref()
                         .is_some_and(|s| s.pending || s.error.is_some())
                 {
@@ -2738,14 +2478,9 @@ impl Mixer {
                         SampleRead::End => {
                             v.first_pass_complete = true;
                             v.resume_after = None;
-                            let tail = v
-                                .binaural
-                                .as_ref()
-                                .map_or(0, |b| b.tail_frames())
-                                .max(v.reflections.as_ref().map_or(0, |r| r.tail_frames()));
-                            if tail > 0 || v.stop_after_fade || v.gain_stop_after_fade {
+                            if v.stop_after_fade || v.gain_stop_after_fade {
                                 v.source_ended = true;
-                                v.tail_left = tail;
+                                v.tail_left = 0;
                                 [0.; 2]
                             } else {
                                 if retained::source_finished(v) {retained::tick_inactive(v);}else{*slot=None;}
@@ -2797,11 +2532,6 @@ impl Mixer {
                 }
                 if let Some(echo)=&mut v.echo {s=echo.process(s);}
                 if let Some(effect) = &mut v.stereo_effect { s = effect.process(s)?; }
-                let mut echo = if let Some(effect) = &mut v.reflections {
-                    effect.process_frame((s[0] + s[1]) * 0.5)?
-                } else {
-                    [0.; 2]
-                };
                 let c = &self.clients[&v.handle.client];
                 let master_gain = c.level(Bus::Master);
                 let own_gain = stepped_sample_gain.unwrap_or_else(|| v.gain.step());
@@ -2811,37 +2541,23 @@ impl Mixer {
                     s = crate::levels::apply_pcm16_gain(
                         s, control, own_gain, transport_gain, fading_out, c.pcm16_device_gain,
                     );
-                    if v.reflections.is_some() {
-                        echo = crate::levels::apply_pcm16_gain(
-                            echo, control, own_gain, transport_gain, fading_out, c.pcm16_device_gain,
-                        );
-                    }
                     1.
                 } else {
                     own_gain * transport_gain
                 };
                 let mut gain = voice_gain * c.level(v.spec.bus) * self.groups.output(v.mix_group);
                 let pan = v.pan.step();
-                if pan != 0.5 && v.binaural.is_none() {
+                if pan != 0.5 {
                     s[0] *= (1. - pan).sqrt() * std::f32::consts::SQRT_2;
                     s[1] *= pan.sqrt() * std::f32::consts::SQRT_2;
                 }
                 if v.spec.bus == Bus::Music {
                     gain *= c.duck_output
                 }
-                let source_gain = gain;
                 if let Some(effect) = effect {
                     gain *= effect.gain;
                     let mono = (s[0] + s[1]) * 0.5;
-                    let mono = v
-                        .acoustic
-                        .as_mut()
-                        .map_or(mono, |filter| filter.process(mono));
-                    s = if let Some(binaural) = &mut v.binaural {
-                        binaural.process(mono)?
-                    } else {
-                        [mono * effect.pan[0], mono * effect.pan[1]]
-                    };
+                    s = [mono * effect.pan[0], mono * effect.pan[1]];
                     if let Some(alpha) = effect.alpha {
                         for (state, input) in v.lowpass.iter_mut().zip(s) {
                             *state += alpha * (input - *state);
@@ -2851,14 +2567,10 @@ impl Mixer {
                         v.lowpass = s
                     }
                 }
-                if pan != 0.5 && v.binaural.is_some() {
-                    s[0] *= (1. - pan).sqrt() * std::f32::consts::SQRT_2;
-                    s[1] *= pan.sqrt() * std::f32::consts::SQRT_2;
-                }
                 let stereo_gain = v.stereo_gain.each_mut().map(|ramp| ramp.step());
                 let mixed = [
-                    (s[0] * gain + echo[0] * source_gain) * stereo_gain[0]*v.balance.gains[0],
-                    (s[1] * gain + echo[1] * source_gain) * stereo_gain[1]*v.balance.gains[1],
+                    (s[0] * gain) * stereo_gain[0]*v.balance.gains[0],
+                    (s[1] * gain) * stereo_gain[1]*v.balance.gains[1],
                 ];
                 sample[0] += mixed[0] * master_gain;
                 sample[1] += mixed[1] * master_gain;
@@ -2910,8 +2622,6 @@ impl Mixer {
                 }
                 if !v.stop_after_fade
                     && !v.gain_stop_after_fade
-                    && v.binaural.is_none()
-                    && v.reflections.as_ref().is_none_or(|r| r.tail_frames() == 0)
                     && !v.spec.looping
                     && v.cursor
                         .source
@@ -3103,11 +2813,6 @@ fn new_voice(
         pause_after_fade: false,
         resume_after: None,
         lowpass: [0.; 2],
-        acoustic: None,
-        binaural: None,
-        binaural_pending: false,
-        reflections: None,
-        reflection_pending: false,
         source_ended: false,
         tail_left: 0,
         tail_elapsed: 0,

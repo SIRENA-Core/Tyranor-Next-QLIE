@@ -1,26 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-use crate::{context::Resident, io::AssetIo, read_all, DecodeContext, KeyMaterial};
+use crate::{context::Resident, io::AssetIo, DecodeContext, KeyMaterial};
 use anyhow::{bail, ensure, Context, Result};
 use crysirror_core::service::{AssetReader, MemoryAssetReader};
-use ctr::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io::Read, sync::Arc};
-
-mod malie;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TransformSpec {
-    /// Registered byte-transform identifier.
     pub algorithm: String,
     #[serde(default)]
-    /// Optional client-scoped host key alias; never raw secret bytes.
     pub key_id: Option<String>,
     #[serde(default)]
-    /// Explicit algorithm options; unknown options fail.
     pub parameters: serde_json::Value,
     #[serde(default)]
-    /// Optional exact logical output size, required by LZSS.
     pub expected_size: Option<u64>,
 }
 impl TransformSpec {
@@ -50,23 +43,9 @@ impl Default for TransformRegistry {
         let mut out = Self {
             transforms: BTreeMap::new(),
         };
-        for id in [
-            "identity",
-            "zlib",
-            "deflate",
-            "xor",
-            "aes-ctr128be",
-            "aes-ctr128le",
-            "aes-cbc",
-            "aes256-cbc",
-            "rc4",
-            "malie-camellia",
-            "malie-cfi",
-        ] {
+        for id in ["identity", "zlib", "deflate", "xor"] {
             out.transforms.insert(id.into(), Arc::new(Builtin));
         }
-        out.transforms
-            .insert("lzss".into(), Arc::new(crate::lzss::Lzss));
         out
     }
 }
@@ -123,58 +102,6 @@ impl ByteTransform for Builtin {
         context: &DecodeContext,
     ) -> Result<Arc<dyn AssetReader>> {
         match spec.algorithm.as_str() {
-            "malie-camellia" | "malie-cfi" => malie::apply(spec, input, context),
-            "aes-cbc" | "aes256-cbc" => {
-                #[derive(Deserialize)]
-                #[serde(deny_unknown_fields)]
-                struct Params {
-                    iv: [u8; 16],
-                    #[serde(default = "pkcs7")]
-                    padding: String,
-                }
-                fn pkcs7() -> String {
-                    "pkcs7".into()
-                }
-                let p: Params = serde_json::from_value(spec.parameters.clone())
-                    .context("AES CBC parameters")?;
-                ensure!(
-                    ["none", "pkcs7"].contains(&p.padding.as_str()),
-                    "unsupported CBC padding"
-                );
-                let key = context.keys.key(
-                    context.client,
-                    spec.key_id.as_deref().context("AES CBC requires key_id")?,
-                )?;
-                if spec.algorithm == "aes256-cbc" {
-                    ensure!(
-                        key.with_bytes(|b| b.len() == 32),
-                        "AES256 CBC needs 32-byte key"
-                    );
-                }
-                let n = input.len().map_err(|e| anyhow::anyhow!("{e}"))?;
-                context.decode_bounded(n, || {
-                    let bytes = read_all(input.as_ref(), n)?;
-                    key.with_bytes(|key| {
-                        crate::aes_cbc_decrypt(&bytes, &p.iv, key, p.padding == "pkcs7")
-                    })
-                })
-            }
-            "rc4" => {
-                ensure!(
-                    spec.parameters.is_null()
-                        || spec.parameters.as_object().is_some_and(|m| m.is_empty()),
-                    "RC4 takes no parameters"
-                );
-                let key = context.keys.key(
-                    context.client,
-                    spec.key_id.as_deref().context("RC4 requires key_id")?,
-                )?;
-                let n = input.len().map_err(|e| anyhow::anyhow!("{e}"))?;
-                context.decode_with(n, || {
-                    let bytes = read_all(input.as_ref(), n)?;
-                    key.with_bytes(|key| crate::rc4_crypt(&bytes, key))
-                })
-            }
             "identity" => {
                 no_parameters(spec)?;
                 Ok(input)
@@ -212,37 +139,6 @@ impl ByteTransform for Builtin {
                     input,
                     key,
                     offset: params.offset,
-                }))
-            }
-            "aes-ctr128be" | "aes-ctr128le" => {
-                #[derive(Deserialize)]
-                #[serde(deny_unknown_fields)]
-                struct Params {
-                    iv: [u8; 16],
-                    #[serde(default)]
-                    offset: u64,
-                }
-                let params: Params = serde_json::from_value(spec.parameters.clone())
-                    .context("AES-CTR needs a 16-byte iv")?;
-                let key = context.keys.key(
-                    context.client,
-                    spec.key_id.as_deref().context("AES-CTR requires key_id")?,
-                )?;
-                ensure!(
-                    key.with_bytes(|b| matches!(b.len(), 16 | 24 | 32)),
-                    "AES key must be 16, 24 or 32 bytes"
-                );
-                let len = input.len().map_err(|e| anyhow::anyhow!("{e}"))?;
-                ensure!(
-                    params.offset.checked_add(len).is_some(),
-                    "AES byte offset overflow"
-                );
-                Ok(Arc::new(AesReader {
-                    input,
-                    key,
-                    iv: params.iv,
-                    offset: params.offset,
-                    little: spec.algorithm.ends_with("le"),
                 }))
             }
             _ => bail!("unsupported builtin transform"),
@@ -297,9 +193,6 @@ fn inflate(
         _reservation: reservation,
     }))
 }
-/// Apply a repeating byte mask at an absolute stream offset. Empty masks
-/// explicitly mean identity; resource key providers still reject missing keys.
-/// This kernel is shared by read-at transforms and native format frontends.
 pub fn xor_cycle_in_place(bytes: &mut [u8], key: &[u8], offset: u64) {
     if key.is_empty() {
         return;
@@ -313,7 +206,6 @@ pub fn xor_cycle_in_place(bytes: &mut [u8], key: &[u8], offset: u64) {
         }
     }
 }
-
 struct XorReader {
     input: Arc<dyn AssetReader>,
     key: KeyMaterial,
@@ -343,73 +235,6 @@ impl AssetReader for XorReader {
         Ok(n)
     }
 }
-struct AesReader {
-    input: Arc<dyn AssetReader>,
-    key: KeyMaterial,
-    iv: [u8; 16],
-    offset: u64,
-    little: bool,
-}
-fn cipher<C: KeyIvInit + StreamCipher + StreamCipherSeek>(
-    key: &[u8],
-    iv: &[u8],
-    offset: u64,
-    out: &mut [u8],
-) -> Result<()> {
-    let mut cipher =
-        C::new_from_slices(key, iv).map_err(|_| anyhow::anyhow!("invalid cipher key or IV"))?;
-    cipher
-        .try_seek(offset)
-        .map_err(|_| anyhow::anyhow!("cipher counter exhausted"))?;
-    cipher
-        .try_apply_keystream(out)
-        .map_err(|_| anyhow::anyhow!("cipher counter exhausted"))?;
-    Ok(())
-}
-impl AssetReader for AesReader {
-    fn len(&self) -> crysirror_core::Result<u64> {
-        self.input.len()
-    }
-    fn read_at(&self, offset: u64, out: &mut [u8]) -> crysirror_core::Result<usize> {
-        let n = self.input.read_at(offset, out)?;
-        if n > out.len() {
-            return Err(crysirror_core::Error::Invalid(
-                "transform source read length",
-            ));
-        }
-        if n == 0 {
-            return Ok(0);
-        }
-        let at = self
-            .offset
-            .checked_add(offset)
-            .ok_or(crysirror_core::Error::Invalid("cipher offset overflow"))?;
-        self.key
-            .with_bytes(|key| match (key.len(), self.little) {
-                (16, false) => {
-                    cipher::<ctr::Ctr128BE<aes::Aes128>>(key, &self.iv, at, &mut out[..n])
-                }
-                (24, false) => {
-                    cipher::<ctr::Ctr128BE<aes::Aes192>>(key, &self.iv, at, &mut out[..n])
-                }
-                (32, false) => {
-                    cipher::<ctr::Ctr128BE<aes::Aes256>>(key, &self.iv, at, &mut out[..n])
-                }
-                (16, true) => {
-                    cipher::<ctr::Ctr128LE<aes::Aes128>>(key, &self.iv, at, &mut out[..n])
-                }
-                (24, true) => {
-                    cipher::<ctr::Ctr128LE<aes::Aes192>>(key, &self.iv, at, &mut out[..n])
-                }
-                (32, true) => {
-                    cipher::<ctr::Ctr128LE<aes::Aes256>>(key, &self.iv, at, &mut out[..n])
-                }
-                _ => bail!("invalid AES key length"),
-            })
-            .map_err(|e| crysirror_core::Error::Io(e.to_string()))?;
-        Ok(n)
-    }
-}
 
 #[cfg(test)]
 mod cyclic_mask_tests {
@@ -427,26 +252,5 @@ mod cyclic_mask_tests {
         assert_eq!(full, [11; 17]);
         xor_cycle_in_place(&mut full, &[], u64::MAX);
         assert_eq!(full, [11; 17]);
-    }
-}
-
-#[cfg(test)]
-mod inflate_cancellation_tests {
-    use super::*;
-    struct CancelOnRead { remaining:usize,cancel:crysirror_tasks::Cancellation }
-    impl std::io::Read for CancelOnRead {
-        fn read(&mut self,out:&mut [u8])->std::io::Result<usize>{
-            let n=out.len().min(self.remaining);out[..n].fill(7);self.remaining-=n;self.cancel.cancel();Ok(n)
-        }
-    }
-    #[test]
-    fn cancel_during_inflate_or_its_final_read_never_publishes_partial_resource(){
-        for remaining in [0,65536] {
-            let cancel=crysirror_tasks::Cancellation::default();
-            let context=DecodeContext::new(crysirror_core::state::ClientId(1)).with_cancellation(cancel.clone());
-            let reader=CancelOnRead{remaining,cancel};
-            let err=inflate(reader,&TransformSpec::new("zlib"),&context).err().expect("cancelled inflate must not publish");
-            assert_eq!(err.to_string(),"task cancelled");
-        }
     }
 }

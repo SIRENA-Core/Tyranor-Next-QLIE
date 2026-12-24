@@ -53,22 +53,14 @@ pub struct AssetStatus {
     pub bytes: usize,
 }
 enum Prepared {
-    Level(
-        Arc<crysirror_asset::ImportedModel>,
-        Arc<crysirror_asset::pbr::PbrModel>,
-        usize,
-    ),
-    Scene(Arc<crysirror_asset::ImportedModel>, usize),
     Bytes(Arc<[u8]>),
     Image(Arc<crysirror_image::ImageSurface>),
-    Model(Arc<crysirror_asset::pbr::PbrModel>, usize),
 }
 impl Prepared {
     fn bytes(&self) -> usize {
         match self {
             Self::Bytes(b) => b.len(),
             Self::Image(i) => i.rgba.len(),
-            Self::Model(_, bytes) | Self::Scene(_, bytes) | Self::Level(_, _, bytes) => *bytes,
         }
     }
 }
@@ -106,11 +98,6 @@ impl Entry {
             && match &self.value {
                 Some(Prepared::Bytes(v)) => Arc::strong_count(v) == 1,
                 Some(Prepared::Image(v)) => Arc::strong_count(v) == 1,
-                Some(Prepared::Model(v, _)) => Arc::strong_count(v) == 1,
-                Some(Prepared::Scene(v, _)) => Arc::strong_count(v) == 1,
-                Some(Prepared::Level(v, m, _)) => {
-                    Arc::strong_count(v) == 1 && Arc::strong_count(m) == 1
-                }
                 None => true,
             }
     }
@@ -338,36 +325,6 @@ impl Source {
         Ok(Arc::from(bytes))
     }
 }
-fn load_model(
-    source: &Source,
-    name: &str,
-    bytes: &[u8],
-    cancel: &Cancellation,
-    decoders: &crysirror_image::DecoderRegistry,
-) -> Result<crysirror_asset::pbr::PbrModel> {
-    let dir = name
-        .rsplit_once('/')
-        .map(|(d, _)| format!("{d}/"))
-        .unwrap_or_default();
-    let model = crysirror_asset::pbr::load_pbr_with_decoder(
-        bytes,
-        |uri| {
-            source
-                .read(&format!("{dir}{uri}"), cancel)
-                .map(|b| b.to_vec())
-        },
-        |uri, data| {
-            let dependency = |p: &str| {
-                source
-                    .read(p, cancel)
-                    .map(|b| b.to_vec())
-                    .map_err(|e| crysirror_core::Error::Io(format!("{e:#}")))
-            };
-            decoders.decode_with(&format!("{dir}{uri}"), data, Some(&dependency), None, None)
-        },
-    )?;
-    Ok(model)
-}
 impl Assets {
     /// Desktop uses nonblocking loading; captures/offline tools explicitly wait.
     pub fn set_nonblocking(&mut self, value: bool) {
@@ -535,35 +492,8 @@ impl Assets {
                     cancel.check()?;
                     Ok(Prepared::Image(Arc::new(image)))
                 }
-                AssetKind::Scene | AssetKind::Level => {
-                    let dir = name
-                        .rsplit_once('/')
-                        .map(|(d, _)| format!("{d}/"))
-                        .unwrap_or_default();
-                    let options = crysirror_asset::ImportOptions {
-                        reference_asset: (kind == AssetKind::Level).then(|| name.clone()),
-                        ..Default::default()
-                    };
-                    let scene = crysirror_asset::import_gltf(&bytes, &options, |uri| {
-                        source
-                            .read(&format!("{dir}{uri}"), &cancel)
-                            .map(|b| b.to_vec())
-                    })?;
-                    cancel.check()?;
-                    let accounted = serde_json::to_vec(&scene.entities)?.len();
-                    if kind == AssetKind::Level {
-                        let model = load_model(&source, &name, &bytes, &cancel, &decoders)?;
-                        let size = accounted + model_bytes(&model);
-                        Ok(Prepared::Level(Arc::new(scene), Arc::new(model), size))
-                    } else {
-                        Ok(Prepared::Scene(Arc::new(scene), accounted))
-                    }
-                }
-                AssetKind::Model => {
-                    let model = load_model(&source, &name, &bytes, &cancel, &decoders)?;
-                    cancel.check()?;
-                    let accounted = model_bytes(&model);
-                    Ok(Prepared::Model(Arc::new(model), accounted))
+                AssetKind::Scene | AssetKind::Level | AssetKind::Model => {
+                    anyhow::bail!("3D glTF/PBR asset loading is not enabled in QLIE build")
                 }
             }
         })?;
@@ -748,84 +678,6 @@ impl Assets {
             _ => unreachable!(),
         }
     }
-    pub fn model_for(
-        &mut self,
-        client: ClientId,
-        path: &str,
-    ) -> Result<Option<Arc<crysirror_asset::pbr::PbrModel>>> {
-        self.poll_tasks();
-        if let Some(id) = self
-            .asynchronous
-            .keys
-            .get(&(client, AssetKind::Level, path.to_owned()))
-        {
-            if let Some(Prepared::Level(_, model, _)) = self.asynchronous.entries[id].value.as_ref()
-            {
-                return Ok(Some(model.clone()));
-            }
-        }
-        let ticket = match self.request_inner(client, path, AssetKind::Model, false) {
-            Ok(t) => t,
-            Err(e) if self.is_nonblocking() && e.is::<crysirror_tasks::CapacityExceeded>() => {
-                return Ok(None);
-            }
-            Err(e) => return Err(e),
-        };
-        match self.resolve(client, ticket)? {
-            Some(Prepared::Model(v, _)) => Ok(Some(v.clone())),
-            None => Ok(None),
-            _ => unreachable!(),
-        }
-    }
-    /// Hand off a renderer-only generated model after upload. The generated
-    /// GLB and its immutable external images remain available for re-import.
-    /// Never retire explicit tickets, leases, shared CPU consumers or levels.
-    /// Image identities are in glTF order and survive dropping decoded mips.
-    pub fn take_generated_upload(
-        &mut self,
-        client: ClientId,
-        path: &str,
-        model: &Arc<crysirror_asset::pbr::PbrModel>,
-    ) -> Option<Vec<std::sync::Weak<[u8]>>> {
-        if model.images.is_empty() || !path.starts_with("__crysirror/") || !path.ends_with(".glb") {
-            return None;
-        }
-        let key = self.key(client, path).ok()?;
-        let images = self.model_image_users.get(&key)?;
-        // Mixed embedded/external images cannot be indexed by filtered URIs.
-        if images.len() != model.images.len() {
-            return None;
-        }
-        let state = &self.asynchronous;
-        let id = *state.keys.get(&(client, AssetKind::Model, path.to_owned()))?;
-        let entry = state.entries.get(&id)?;
-        let Prepared::Model(prepared, _) = entry.value.as_ref()? else { return None };
-        if !entry.automatic || entry.leased || entry.pins.load(Ordering::Acquire) != 0
-            || !Arc::ptr_eq(prepared, model) || Arc::strong_count(model) != 2
-        {
-            return None;
-        }
-        let sources = images.iter()
-            .map(|key| self.cached(key).map(Arc::downgrade))
-            .collect::<Option<Vec<_>>>()?;
-        self.asynchronous.remove_entry(id);
-        Some(sources)
-    }
-
-    /// Consume only a ready CPU import; this never joins a worker.
-    pub fn ready_scene(
-        &mut self,
-        client: ClientId,
-        ticket: AssetTicket,
-    ) -> Result<Arc<crysirror_asset::ImportedModel>> {
-        self.asynchronous.entry(client, ticket)?;
-        self.asynchronous.poll_one(ticket.id);
-        let entry = self.asynchronous.entry(client, ticket)?;
-        match entry.value.as_ref() {
-            Some(Prepared::Scene(v, _)) | Some(Prepared::Level(v, _, _)) => Ok(v.clone()),
-            _ => anyhow::bail!("scene import not ready"),
-        }
-    }
     /// Evict only automatically managed, unpinned and unshared payloads.
     /// Explicit request IDs remain owned until their caller releases them.
     pub fn collect_unused(&mut self) -> usize {
@@ -906,55 +758,3 @@ impl Assets {
 
 // Account retained CPU payloads before publishing on the main thread. This is
 // cache accounting, not a bound on all transient decoder/driver allocations.
-fn model_bytes(m: &crysirror_asset::pbr::PbrModel) -> usize {
-    use std::mem::size_of;
-    size_of::<crysirror_asset::pbr::PbrModel>()
-        + m.images
-            .iter()
-            .map(|i| i.levels.iter().map(Vec::capacity).sum::<usize>())
-            .sum::<usize>()
-        + m.meshes
-            .iter()
-            .flatten()
-            .map(|p| {
-                p.vertices.capacity() * size_of::<crysirror_asset::pbr::PbrVertex>()
-                    + p.indices.capacity() * 4
-                    + p.skin_attrs
-                        .as_ref()
-                        .map_or(0, |a| a.capacity() * size_of::<([u16; 4], [f32; 4])>())
-            })
-            .sum::<usize>()
-        + m.nodes
-            .iter()
-            .map(|n| {
-                size_of::<crysirror_asset::pbr::SceneNode>()
-                    + n.name.capacity()
-                    + n.children.capacity() * size_of::<usize>()
-            })
-            .sum::<usize>()
-        + m.roots.capacity() * size_of::<usize>()
-        + m.skins
-            .iter()
-            .map(|s| {
-                size_of::<crysirror_asset::pbr::Skin>()
-                    + s.joints.capacity() * size_of::<usize>()
-                    + s.inverse_bind.capacity() * 64
-            })
-            .sum::<usize>()
-        + m.animations
-            .iter()
-            .map(|c| {
-                size_of::<crysirror_asset::pbr::Clip>()
-                    + c.name.capacity()
-                    + c.channels
-                        .iter()
-                        .map(|v| {
-                            size_of::<crysirror_asset::pbr::Channel>()
-                                + v.times.capacity() * 4
-                                + v.values.capacity() * 16
-                        })
-                        .sum::<usize>()
-            })
-            .sum::<usize>()
-        + serde_json::to_vec(&m.materials).map_or(0, |v| v.len().saturating_mul(4))
-}

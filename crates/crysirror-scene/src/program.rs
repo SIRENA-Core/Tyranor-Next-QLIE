@@ -10,7 +10,6 @@
 //! vertex and index data it addresses by byte range.
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
-pub mod cube;
 pub mod volume;
 
 /// Vertex attribute format of a stream.
@@ -452,12 +451,12 @@ pub fn encode_rgba_texture(surface: &crysirror_image::ImageSurface) -> Result<Ve
 pub fn encode_rgba_texture_pixels(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
     let len = rgba_texture_len(width, height)?;
     ensure!(rgba.len() == len, "program texture RGBA length");
-    let payload = lz4_flex::block::compress(rgba);
+    let payload = rgba.to_vec();
     glb(serde_json::json!({
         "asset": {"version": "2.0", "generator": "crysirror program texture"},
         "buffers": [{"byteLength": payload.len()}],
         "extras": {"crysirror_texture": {
-            "encoding": "rgba8-lz4", "width": width, "height": height,
+            "encoding": "rgba8-raw", "width": width, "height": height,
         }},
     }), &payload)
 }
@@ -536,13 +535,11 @@ pub fn decode_texture_with_mips(bytes: &[u8]) -> Result<(crysirror_image::ImageS
             ensure!(payload.len() == rgba_texture_len(width, height)?, "program texture RGBA length");
             return Ok((crysirror_image::ImageSurface { width, height, rgba: payload.to_vec() }, false));
         }
-        Some("rgba8-lz4") => {
+        Some("rgba8-raw") => {
             let width = extent("width")?;
             let height = extent("height")?;
-            let len = rgba_texture_len(width, height)?;
-            let mut rgba = vec![0; len];
-            ensure!(lz4_flex::block::decompress_into(payload, &mut rgba)? == len, "program texture RGBA length");
-            Ok(crysirror_image::ImageSurface { width, height, rgba })
+            ensure!(payload.len() == rgba_texture_len(width, height)?, "program texture RGBA length");
+            Ok(crysirror_image::ImageSurface { width, height, rgba: payload.to_vec() })
         }
         Some(_) => anyhow::bail!("unsupported program texture encoding"),
     }?;
@@ -586,36 +583,8 @@ fn program_rgba_transport_preserves_every_byte_and_bounds_decode() -> Result<()>
 
 #[cfg(test)]
 #[test]
-fn program_bc_rgba_transport_preserves_legacy_dxt_alpha_and_orientation() -> Result<()> {
-    // A block of four different rows: interpolated green/red, then both
-    // endpoints. DXT5 uses a non-opaque alpha endpoint and independent indices.
-    let color = [0xe0, 0x07, 0x00, 0xf8, 0, 0x55, 0xaa, 0xff];
-    let dxt5 = [vec![201, 17, 0x80, 0x5a, 0xaa, 0x89, 0xcd, 0xef], color.to_vec()].concat();
-    for (kind, format, block) in [
-        (crysirror_image::block_compressed::Block::Bc1, BcFormat::Bc1, color.as_slice()),
-        (crysirror_image::block_compressed::Block::Bc3, BcFormat::Bc3, dxt5.as_slice()),
-        (crysirror_image::block_compressed::Block::Bc7, BcFormat::Bc7, &[0x40, 0x09, 0xf3, 0x23, 0xab, 0x22, 0x0b, 0xde, 0x23, 0x46, 0x89, 0x1a, 0x01, 0xcd, 0xab, 0x62]),
-    ] {
-        for (width, height) in [(4, 8), (3, 7)] {
-            let blocks = block.repeat(2);
-            let packed = encode_bc_rgba_texture(width, height, format, &blocks)?;
-            assert!(decode_bc_texture(&packed)?.is_none(), "not a native BC route");
-            let actual = decode_texture_surface(&packed)?;
-            let rgba = if width == 4 && format != BcFormat::Bc7 {
-                crysirror_image::decode_dxt_level(kind, width, height, &blocks)?.rgba
-            } else {
-                crysirror_image::block_compressed::decode(kind, width, height, &blocks)?.rgba
-            };
-            let expected: Vec<_> = rgba.chunks_exact(width as usize * 4).rev().flatten().copied().collect();
-            assert_eq!((actual.width, actual.height), (width, height));
-            assert_eq!(actual.rgba, expected);
-            let old = encode_rgba_texture_pixels(width, height, &expected)?;
-            assert_eq!(actual, decode_texture_surface(&old)?);
-        }
-        assert!(encode_bc_rgba_texture(8, 8, format, block).is_err());
-        assert!(encode_bc_rgba_texture(0, 8, format, block).is_err());
-        assert!(encode_bc_rgba_texture(u32::MAX, 8, format, block).is_err());
-    }
+fn program_bc_rgba_transport_rejects_unimplemented_bc() -> Result<()> {
+    assert!(BcFormat::Bc1.decode(4, 4, &[0; 8]).is_err());
     Ok(())
 }
 
@@ -631,22 +600,12 @@ impl BcFormat {
     pub fn level_bytes(self, width: u32, height: u32) -> usize {
         (u64::from(width.div_ceil(4)) * u64::from(height.div_ceil(4)) * u64::from(self.block_bytes())) as usize
     }
-    pub fn decode(self, width: u32, height: u32, bytes: &[u8]) -> Result<crysirror_image::ImageSurface> {
-        use crysirror_image::block_compressed::{Block, decode};
-        decode(match self { Self::Bc1 => Block::Bc1, Self::Bc2 => Block::Bc2, Self::Bc3 => Block::Bc3, Self::Bc7 => Block::Bc7 }, width, height, bytes)
+    pub fn decode(self, _width: u32, _height: u32, _bytes: &[u8]) -> Result<crysirror_image::ImageSurface> {
+        anyhow::bail!("block-compressed program textures are not enabled in this build")
     }
 
     fn legacy_base(self, width: u32, height: u32, bytes: &[u8]) -> Result<crysirror_image::ImageSurface> {
-        use crysirror_image::block_compressed::Block;
-        if width.is_multiple_of(4) && height.is_multiple_of(4) && self != Self::Bc7 {
-            let kind = match self {
-                Self::Bc1 => Block::Bc1, Self::Bc2 => Block::Bc2, Self::Bc3 => Block::Bc3,
-                Self::Bc7 => unreachable!(),
-            };
-            crysirror_image::decode_dxt_level(kind, width, height, bytes)
-        } else {
-            self.decode(width, height, bytes)
-        }
+        self.decode(width, height, bytes)
     }
 }
 

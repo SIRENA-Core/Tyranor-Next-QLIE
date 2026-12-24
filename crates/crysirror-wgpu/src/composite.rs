@@ -19,7 +19,7 @@ struct Snapshot {
 /// Ordinary crossfades sample only the old image at progress zero. Draws
 /// with persistent outputs or temporal state must still run at that point.
 fn can_defer_input(p: &Primitive) -> bool {
-    p.target.is_none() && p.output.is_none() && p.puppet.is_none() && p.composite.is_none()
+    p.target.is_none() && p.output.is_none() && p.composite.is_none()
         && p.coverage == crysirror_scene::layer::coverage::Operation::None
         && matches!(p.paint, Paint::Solid { .. } | Paint::Image { .. } | Paint::Text { .. }
             | Paint::GlyphRun { .. } | Paint::Snapshot { .. } | Paint::ProjectedMesh { .. })
@@ -150,7 +150,7 @@ impl Renderer {
     ) -> Result<()> {
         let mut keys = BTreeSet::new();
         for p in primitives {
-            if p.target.is_some() || p.output.is_some() || p.composite.is_some() || p.puppet.is_some() {
+            if p.target.is_some() || p.output.is_some() || p.composite.is_some() {
                 continue;
             }
             match &p.paint {
@@ -242,7 +242,7 @@ impl Renderer {
     pub fn advance_layer_histories(
         &mut self, assets: &mut Assets, layers: &crysirror_scene::layer::LayerSystem, canvas: [u32; 2],
     ) -> Result<()> {
-        let mut needed = self.histories.active();
+        let mut needed = false;
         if !needed {
             for (owner, id, serial) in layers.frozen_subtree_inputs() {
                 let key = Self::image_key(assets, owner, &format!("__crysirror_composite/{id}"))?;
@@ -803,9 +803,6 @@ impl Renderer {
                         }
                     }
                     Paint::Snapshot { .. } => {}
-                    Paint::Mesh { frame, .. } => {
-                        for texture in &frame.textures {names.insert(texture.as_str());}
-                    }
                     Paint::ProjectedMesh { frame, .. } => {
                         for part in &frame.parts {
                             if let Some(texture) = &part.texture { names.insert(texture.as_str()); }
@@ -816,7 +813,6 @@ impl Renderer {
                     }
                     Paint::CoverageWrite{..}=>{},
                     Paint::CoverageReset{..}|Paint::GlyphView{..}|Paint::Group { .. } | Paint::OrderedState { .. } => {},
-                    Paint::Puppet { .. } => anyhow::bail!("dynamic snapshot dependency"),
                 }
                 if let Some(filter) = &layer.filter {
                     if let Some(mask) = &filter.mask {
@@ -1291,7 +1287,6 @@ impl Renderer {
                 uv: [0., 0., 1., 1.],
                 sampling: Default::default(),
                 filter: None,
-                puppet: None,
             };
             //The probe is temporary. Keep the actual display frame and every
             //worker-owned reader alive while preparing its immutable input.

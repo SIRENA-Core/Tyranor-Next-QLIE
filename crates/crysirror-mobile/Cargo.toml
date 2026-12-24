@@ -6,7 +6,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [lib]
-crate-type = ["rlib", "staticlib", "cdylib"]
+crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 crysirror-input-settings = { path = "../crysirror-input-settings", default-features = false }
@@ -16,8 +16,6 @@ serde_json.workspace = true
 wgpu.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
-crysirror-core.workspace = true
-crysirror-network.workspace = true
 jni = "0.21.1"
 ndk-sys = "0.6"
 ndk-context = "0.1.1"

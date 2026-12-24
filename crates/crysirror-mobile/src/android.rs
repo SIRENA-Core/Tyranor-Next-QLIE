@@ -1,21 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
 use super::*;
-mod documents;
 use jni::{
     objects::{JClass, JObject, JString},
     sys::{jint, jlong, jstring},
     JNIEnv,
 };
+
 // Application context (not Activity) is retained for this library's process lifetime.
 // CPAL's device enumeration uses ndk-context even with a Java-owned SurfaceView.
 static CONTEXT: Mutex<Option<jni::objects::GlobalRef>> = Mutex::new(None);
+
+fn reply(env: &mut JNIEnv, json: String) -> jstring {
+    env.new_string(json)
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_initialize(
     mut env: JNIEnv,
     _class: JClass,
     context: JObject,
 ) -> jstring {
-    let ptr = guarded(|| {
+    let text = guarded_json(|| {
         let mut slot = CONTEXT.lock().unwrap();
         if slot.is_none() {
             crate::install_logger();
@@ -31,10 +38,11 @@ pub extern "system" fn Java_org_crysirror_player_Native_initialize(
             };
             *slot = Some(global);
         }
-        Ok(serde_json::json!({"ok":true}))
+        Ok(serde_json::json!({"ok": true}))
     });
-    reply(&mut env, ptr)
+    reply(&mut env, text)
 }
+
 struct WindowLease(usize);
 impl WindowLease {
     fn address(&self) -> usize {
@@ -48,6 +56,7 @@ impl Drop for WindowLease {
         unsafe { ndk_sys::ANativeWindow_release(self.0 as *mut ndk_sys::ANativeWindow) };
     }
 }
+
 fn window_factory(env: &JNIEnv, surface: JObject) -> anyhow::Result<embedded::SurfaceFactory> {
     // SAFETY: surface is a live JNI local reference during conversion. NDK
     // returns an acquired native reference, independent of the Java local ref.
@@ -59,31 +68,24 @@ fn window_factory(env: &JNIEnv, surface: JObject) -> anyhow::Result<embedded::Su
         native_surface(instance, lease.address())
     }))
 }
-fn reply(env: &mut JNIEnv, ptr: *mut c_char) -> jstring {
-    // SAFETY: only consumes strings allocated by this crate's guarded entry points.
-    let text = unsafe { CStr::from_ptr(ptr) }
-        .to_string_lossy()
-        .into_owned();
-    unsafe { crysirror_string_free(ptr) };
-    env.new_string(text)
-        .map(|s| s.into_raw())
-        .unwrap_or(std::ptr::null_mut())
-}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_probe(
     mut env: JNIEnv,
     _class: JClass,
     path: JString,
 ) -> jstring {
-    let ptr = guarded(|| {
+    let text = guarded_json(|| {
         let path: String = env.get_string(&path)?.into();
-        if path.starts_with("content://") {
-            return embedded::probe_provider(documents::Tree::new(&mut env, &path)?);
-        }
+        anyhow::ensure!(
+            !path.starts_with("content://"),
+            "content:// URIs are not supported; supply a local game folder path"
+        );
         embedded::probe(std::path::Path::new(&path))
     });
-    reply(&mut env, ptr)
+    reply(&mut env, text)
 }
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_start(
     mut env: JNIEnv,
@@ -93,26 +95,24 @@ pub extern "system" fn Java_org_crysirror_player_Native_start(
     width: jint,
     height: jint,
 ) -> jstring {
-    let ptr = guarded(|| {
+    let text = guarded_json(|| {
         anyhow::ensure!(
             CONTEXT.lock().unwrap().is_some(),
             "Android host context is not initialized"
         );
         let request: String = env.get_string(&request)?.into();
         let mut options: Options = serde_json::from_str(&request)?;
-        let path = options.game.to_string_lossy();
-        let tree = path.starts_with("content://");
-        let services = documents::Tree::new(&mut env, if tree { &path } else { "" })?;
-        if tree {
-            options.provider = Some(services.clone());
-        }
-        options.desktop = Some(services);
+        anyhow::ensure!(
+            !options.game.to_string_lossy().starts_with("content://"),
+            "content:// URIs are not supported; supply a local game folder path"
+        );
         // The emulator's ranchu Vulkan driver can crash in vkQueueSubmit,
         // before wgpu can report a recoverable device error. Do not change
         // hardware defaults or an explicit backend requested by the host.
         if std::env::var_os("WGPU_BACKEND").is_none() {
             let hardware = JString::from(
-                env.get_static_field("android/os/Build", "HARDWARE", "Ljava/lang/String;")?.l()?,
+                env.get_static_field("android/os/Build", "HARDWARE", "Ljava/lang/String;")?
+                    .l()?,
             );
             let hardware: String = env.get_string(&hardware)?.into();
             if hardware == "ranchu" {
@@ -126,8 +126,9 @@ pub extern "system" fn Java_org_crysirror_player_Native_start(
             window_factory(&env, surface)?,
         )
     });
-    reply(&mut env, ptr)
+    reply(&mut env, text)
 }
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_command(
     mut env: JNIEnv,
@@ -135,15 +136,13 @@ pub extern "system" fn Java_org_crysirror_player_Native_command(
     id: jlong,
     request: JString,
 ) -> jstring {
-    let ptr = guarded(|| {
+    let text = guarded_json(|| {
         let request: String = env.get_string(&request)?.into();
-        let request = CString::new(request)?;
-        let ptr = unsafe { crysirror_command(id as u64, request.as_ptr()) };
-        let text = unsafe { CString::from_raw(ptr) };
-        Ok(serde_json::from_slice(text.as_bytes())?)
+        dispatch_command(id as u64, &request)
     });
-    reply(&mut env, ptr)
+    reply(&mut env, text)
 }
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_attach(
     mut env: JNIEnv,
@@ -153,16 +152,17 @@ pub extern "system" fn Java_org_crysirror_player_Native_attach(
     width: jint,
     height: jint,
 ) -> jstring {
-    let ptr = guarded(|| {
+    let text = guarded_json(|| {
         anyhow::ensure!(width > 0 && height > 0, "native surface size");
         let generation = session(id as u64)?.attach(
             [width as u32, height as u32],
             window_factory(&env, surface)?,
         )?;
-        Ok(serde_json::json!({"surface_generation":generation}))
+        Ok(serde_json::json!({"surface_generation": generation}))
     });
-    reply(&mut env, ptr)
+    reply(&mut env, text)
 }
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_detach(
     mut env: JNIEnv,
@@ -170,14 +170,18 @@ pub extern "system" fn Java_org_crysirror_player_Native_detach(
     id: jlong,
     generation: jlong,
 ) -> jstring {
-    let ptr = crysirror_detach(id as u64, generation as u64);
-    reply(&mut env, ptr)
+    let text = guarded_json(|| {
+        session(id as u64)?.detach(generation as u64)?;
+        Ok(serde_json::json!({"ok": true}))
+    });
+    reply(&mut env, text)
 }
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_crysirror_player_Native_destroy(
     _env: JNIEnv,
     _class: JClass,
     id: jlong,
 ) {
-    crysirror_destroy(id as u64);
+    destroy_session(id as u64);
 }

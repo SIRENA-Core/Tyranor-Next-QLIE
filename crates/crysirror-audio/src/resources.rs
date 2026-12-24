@@ -547,9 +547,7 @@ impl AudioResources {
                     Work::Jitan(percent) => crate::voice_compression::siglus_jitan_cancellable(
                         &pcm, channels, rate, percent, &cancel,
                     )?,
-                    Work::RealLiveMax(percent, gain) => crate::reallive_voice::prepare(
-                        std::mem::take(&mut pcm), channels, rate, percent, gain, &cancel,
-                    )?,
+                    Work::RealLiveMax(_, _) => anyhow::bail!("RealLive voice compression is not enabled in QLIE build"),
                     Work::Filters(chain) => crate::voice_compression::Pcm16 {
                         rate,
                         channels: 2,

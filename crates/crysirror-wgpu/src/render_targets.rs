@@ -275,7 +275,7 @@ impl Renderer {
                     occlusion_query_set: None,
                 });
                 if let Some(seed) = &seed {
-                    pass.set_pipeline(&self.draw_pipelines.ray_composite_pipeline);
+                    pass.set_pipeline(&self.draw_pipelines.replace_pipeline);
                     pass.set_bind_group(0, &self.textures[seed].bind, &[]);
                     pass.set_vertex_buffer(0, buffer.slice(..));
                     pass.draw(0..6, 0..1);

@@ -61,10 +61,6 @@ impl Renderer {
                             collect(renderer, assets, &isolated.frame(*size)?, keys)?;
                         }
                     }
-                    Paint::Puppet { .. } | Paint::Mesh { .. } => {
-                        let [w,h] = Renderer::puppet_size(p);
-                        keys.insert(format!("puppet:{}:{}:{w}x{h}", p.owner, p.id));
-                    }
                     Paint::ProjectedMesh { frame, .. } => {
                         keys.insert("solid:white".into());
                         keys.insert("curve:identity".into());
@@ -78,20 +74,6 @@ impl Renderer {
                     Paint::LegacyMesh { .. } => anyhow::bail!("legacy mesh must be evaluated by shared layer extraction"),
                     Paint::CoverageWrite{..}|Paint::CoverageReset{..}|Paint::GlyphView{..}|Paint::Group { .. } | Paint::OrderedState { .. } => anyhow::bail!("composition command must be consumed by shared layer extraction"),
                 }
-                }
-                if let Some(mesh) = &p.puppet {
-                    // History can attach a mesh to a solid placeholder. Keep
-                    // its actual output alive across capture/presentation or
-                    // the same declaration will sample and tint itself twice.
-                    let [w, h] = Renderer::puppet_size(p);
-                    keys.insert(format!("puppet:{}:{}:{w}x{h}", p.owner, p.id));
-                    for asset in &mesh.textures {
-                        keys.insert(match crysirror_core::service::frame_history_layer(asset) {
-                            Some(id) => format!("history:{}:{id}", p.owner),
-                            None if asset == BACKDROP_KEY => BACKDROP_KEY.into(),
-                            None => Renderer::image_key(assets, p.owner, asset)?,
-                        });
-                    }
                 }
                 if let Some(filter) = &p.filter {
                     if let Some(stencil)=&filter.stencil {keys.insert(Renderer::image_key(assets,p.owner,&stencil.asset)?);}

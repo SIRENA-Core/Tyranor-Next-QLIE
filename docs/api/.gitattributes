@@ -1,3 +1,0 @@
-# These artifacts are compared byte-for-byte with the API generator output.
-api.json text eol=lf
-crysirror.d.ts text eol=lf

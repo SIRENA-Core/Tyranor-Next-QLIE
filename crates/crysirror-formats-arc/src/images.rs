@@ -1,134 +1,152 @@
-use anyhow::{ensure, Result};
-use crysirror_image::{DecoderRegistry, ImageDecodeContext, ImageFormat, ImageSurface};
+// SPDX-License-Identifier: MPL-2.0
+//! QLIE DPNG + standard image plugins (PNG with 16-bit strip, JPEG, WebP, BMP, DDS, TGA).
+mod bitmap;
+mod dds;
+mod util;
+
+use crate::common::Cursor;
+use anyhow::{bail, ensure, Result};
+use crysirror_image::{
+    decode_standard, rgba_len, DecoderRegistry, ImageDecodeContext, ImageFormat, ImageSurface,
+    MAX_DECODED_BYTES,
+};
 use std::sync::Arc;
-type Probe = fn(&str, &str, &[u8]) -> bool;
-type Decode = fn(&str, &[u8], &ImageDecodeContext<'_>) -> Result<ImageSurface>;
-// Native CMVS codecs outside the pinned arc_unpacker inventory.
-const CMVS_MSK0: &str = "purple-software/msk0";
-const CMVS_PB2: &str = "purple-software/pb2";
+use util::*;
+
+const FORMATS: &[&str] = &[
+    "qlie/dpng",
+    "png/png",
+    "jpeg/jpeg",
+    "google/webp",
+    "microsoft/bmp",
+    "microsoft/dds",
+    "truevision/tga",
+];
+
 struct Plugin {
     id: &'static str,
-    probe: Probe,
-    decode: Decode,
 }
+
 impl ImageFormat for Plugin {
     fn id(&self) -> &'static str {
         self.id
     }
     fn priority(&self) -> u8 {
         match self.id {
-            "png/png" | "jpeg/jpeg" | "google/webp" | "microsoft/bmp" | "microsoft/dds"
-            | "truevision/tga" => 10,
-            _ => 50,
+            "qlie/dpng" => 50,
+            "truevision/tga" => 5,
+            _ => 10,
         }
     }
-    fn recognize(&self, path: &str, bytes: &[u8]) -> bool {
-        (self.probe)(self.id, path, bytes)
-    }
-    fn priority_for(&self,path:&str,_:&[u8])->u8{
-        let extension=path.rsplit_once('.').map(|(_,extension)|extension.to_ascii_lowercase()).unwrap_or_default();
+    fn recognize(&self, path: &str, b: &[u8]) -> bool {
         match self.id {
-            "minato-soft/fil"=>if extension=="fil"{50}else{1},
-            "kaguya/raw-mask"=>if ["msk","mask","raw"].contains(&extension.as_str()){50}else{1},
-            "alice-soft/vsp"|"nscripter/spb"|"eagls/gr"|"twilight-frontier/pak2-gfx"|"scene-player/pmp"|"nekopack/masked-bmp"|"truevision/tga"|"real-live/g00"|"real-live/pdt9"=>5,
-            _=>self.priority(),
+            "qlie/dpng" => b.starts_with(b"DPNG"),
+            "png/png" => b.starts_with(b"\x89PNG"),
+            "jpeg/jpeg" => b.starts_with(b"\xff\xd8\xff"),
+            "google/webp" => b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP"),
+            "microsoft/bmp" => b.starts_with(b"BM") && b.get(6..10) == Some(&[0, 0, 0, 0]),
+            "microsoft/dds" => b.starts_with(b"DDS "),
+            "truevision/tga" => {
+                path.rsplit_once('.')
+                    .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("tga"))
+                    && b.len() >= 18
+            }
+            _ => false,
         }
     }
-    fn decode(&self, bytes: &[u8], ctx: &ImageDecodeContext<'_>) -> Result<ImageSurface> {
-        (self.decode)(self.id, bytes, ctx)
-    }
-    fn encoding_info(&self, bytes: &[u8], ctx: &ImageDecodeContext<'_>) -> Result<Option<crysirror_core::image_encoding::ImageEncodingInfo>> {
-        ctx.check_cancelled()?;
+    fn decode(&self, b: &[u8], ctx: &ImageDecodeContext<'_>) -> Result<ImageSurface> {
+        ensure!(b.len() <= MAX_DECODED_BYTES, "encoded image exceeds 64 MiB");
+        ensure!(self.recognize(ctx.path, b), "image does not match {}", self.id);
         match self.id {
-            "alice-soft/qnt" => Ok(Some(crate::images_a::qnt_encoding_info(bytes)?)),
-            "alice-soft/ajp" => Ok(Some(crate::images_a::ajp_encoding_info(bytes)?)),
-            _ => Ok(None),
+            "qlie/dpng" => dpng(b, ctx),
+            "png/png" => decode_png(b),
+            "jpeg/jpeg" | "google/webp" => decode_standard(b),
+            "microsoft/bmp" => bitmap::bmp(b),
+            "microsoft/dds" => dds::decode(b),
+            "truevision/tga" => bitmap::tga(b),
+            _ => bail!("unknown image format {}", self.id),
         }
     }
 }
+
 pub fn image_format_ids() -> Vec<&'static str> {
-    let mut ids = vec!["bgi/cbg", "minori/sqz", CMVS_MSK0, CMVS_PB2];
-    ids.extend_from_slice(crate::images_a::FORMATS);
-    ids.extend_from_slice(crate::images_b::FORMATS);
-    ids.extend_from_slice(crate::images_c::FORMATS);
-    ids.extend_from_slice(crate::livemaker::IMAGE_FORMATS);
-    ids.sort_unstable();
-    ids.into_iter()
-        .chain(crate::images_d::FORMATS.iter().copied())
-        .collect()
+    FORMATS.to_vec()
 }
+
 pub fn register_images(registry: &mut DecoderRegistry) -> Result<()> {
-    registry.register_format(Arc::new(Plugin {
-        id: "minori/sqz",
-        probe: |_, _, bytes| bytes.starts_with(b"SQZ1"),
-        decode: |_, bytes, _| crysirror_image::sqz::Sequence::first(bytes),
-    }))?;
-    registry.register_format(Arc::new(Plugin {
-        id: CMVS_PB2,
-        probe: |_, _, bytes| bytes.starts_with(b"PB2A"),
-        decode: |_, bytes, context| crate::images_a::pb2::decode(bytes, context),
-    }))?;
-    registry.register_format(Arc::new(Plugin {
-        id: CMVS_MSK0,
-        probe: |_, _, bytes| bytes.starts_with(b"MSK0"),
-        decode: |_, bytes, _| crate::images_a::msk0::decode(bytes),
-    }))?;
-    for &id in crate::images_d::FORMATS {
-        registry.register_format(Arc::new(Plugin {
-            id,
-            probe: crate::images_d::probe,
-            decode: crate::images_d::decode,
-        }))?;
+    for &id in FORMATS {
+        registry.register_format(Arc::new(Plugin { id }))?;
     }
-    for &id in crate::images_a::FORMATS {
-        registry.register_format(Arc::new(Plugin {
-            id,
-            probe: crate::images_a::probe,
-            decode: crate::images_a::decode,
-        }))?;
-    }
-    for &id in crate::images_b::FORMATS {
-        registry.register_format(Arc::new(Plugin {
-            id,
-            probe: crate::images_b::probe,
-            decode: crate::images_b::decode,
-        }))?;
-    }
-    for &id in crate::images_c::FORMATS {
-        registry.register_format(Arc::new(Plugin {
-            id,
-            probe: crate::images_c::probe,
-            decode: crate::images_c::decode,
-        }))?;
-    }
-    for &id in crate::livemaker::IMAGE_FORMATS {
-        registry.register_format(Arc::new(Plugin {
-            id,
-            probe: crate::livemaker::probe_image,
-            decode: crate::livemaker::decode_image,
-        }))?;
-    }
-    registry.register_format(Arc::new(Plugin {
-        id: "bgi/cbg",
-        probe: |_, _, bytes| bytes.starts_with(b"CompressedBG___\0"),
-        decode: |_, bytes, _| {
-            let info = crysirror_image::cbg::parse_cbg_metadata(bytes)
-                .map_err(|e| anyhow::anyhow!("CBG header: {e}"))?;
-            crysirror_image::rgba_len(info.width, info.height)?;
-            ensure!(
-                info.intermediate_length.unwrap_or(0) as usize
-                    <= crysirror_image::MAX_DECODED_BYTES,
-                "CBG intermediate byte limit"
-            );
-            ensure!(
-                info.encoded_length.unwrap_or(0) as usize <= crysirror_image::MAX_DECODED_BYTES,
-                "CBG encoded byte limit"
-            );
-            let image = crysirror_image::cbg::decode_cbg(bytes)
-                .map_err(|e| anyhow::anyhow!("CBG decode: {e}"))?;
-            image.validate()?;
-            Ok(image)
-        },
-    }))?;
     Ok(())
+}
+
+fn dpng(b: &[u8], ctx: &ImageDecodeContext<'_>) -> Result<ImageSurface> {
+    let mut c = Cursor::new(b);
+    c.take(8)?;
+    let count = c.le32()? as usize;
+    ensure!(count <= 65536, "DPNG subimage count limit");
+    let w = c.le32()?;
+    let h = c.le32()?;
+    let mut out = blank(w, h)?;
+    for _ in 0..count {
+        let x = c.le32()?;
+        let y = c.le32()?;
+        c.take(8)?;
+        let size = bounded(c.le32()? as usize)?;
+        c.take(8)?;
+        if size > 0 {
+            let image = ctx.decode_embedded("image.png", c.take(size)?)?;
+            blit(&mut out, &image, x, y, false);
+        }
+    }
+    Ok(out)
+}
+
+// Preserve libpng PNG_TRANSFORM_STRIP_16. image's generic to_rgba8 instead
+// rescales/rounds all 16 bits; the original decoder discards the low byte.
+fn decode_png(bytes: &[u8]) -> Result<ImageSurface> {
+    if bytes.get(24) != Some(&16) {
+        return decode_standard(bytes);
+    }
+    use image::ImageDecoder;
+    let mut limits = image::io::Limits::default();
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some((2 * MAX_DECODED_BYTES) as u64);
+    let decoder =
+        image::codecs::png::PngDecoder::with_limits(std::io::Cursor::new(bytes), limits)?;
+    let (w, h) = decoder.dimensions();
+    let len = rgba_len(w, h)?;
+    let channels = match decoder.color_type() {
+        image::ColorType::L16 => 1,
+        image::ColorType::La16 => 2,
+        image::ColorType::Rgb16 => 3,
+        image::ColorType::Rgba16 => 4,
+        _ => bail!("unexpected PNG16 output layout"),
+    };
+    let size = usize::try_from(decoder.total_bytes())?;
+    ensure!(
+        size == len / 4 * channels * 2,
+        "PNG16 decoder length mismatch"
+    );
+    let mut raw = vec![0; size];
+    decoder.read_image(&mut raw)?;
+    let mut rgba = Vec::with_capacity(len);
+    for pixel in raw.chunks_exact(channels * 2) {
+        let mut c = [0; 4];
+        for (i, sample) in pixel.chunks_exact(2).enumerate() {
+            c[i] = (u16::from_ne_bytes([sample[0], sample[1]]) >> 8) as u8;
+        }
+        rgba.extend(match channels {
+            1 => [c[0], c[0], c[0], 255],
+            2 => [c[0], c[0], c[0], c[1]],
+            3 => [c[0], c[1], c[2], 255],
+            _ => c,
+        });
+    }
+    Ok(ImageSurface {
+        width: w,
+        height: h,
+        rgba,
+    })
 }

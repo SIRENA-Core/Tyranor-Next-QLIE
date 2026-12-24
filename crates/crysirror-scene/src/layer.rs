@@ -1102,21 +1102,6 @@ pub enum Paint {
     LegacyMesh {
         spec: Arc<crate::legacy_mesh::Spec>,
     },
-    /// Immutable, validated engine mesh resource. Capturing an evaluated
-    /// puppet freezes its completed geometry; textures remain client-scoped
-    /// immutable image dependencies, with no rig/player or device handles.
-    Mesh {
-        frame: Arc<crysirror_puppet::PuppetFrame>,
-        #[serde(default = "white")]
-        tint: [u8; 4],
-    },
-    /// 2D deformable puppet (ADR 0029): an engine puppet rig JSON asset,
-    /// fitted into the layer rect (aspect preserved).
-    Puppet {
-        asset: String,
-        #[serde(default = "white")]
-        tint: [u8; 4],
-    },
 }
 fn layout() -> String {
     crysirror_core::service::SIMPLE_TEXT_LAYOUT.into()
@@ -1146,24 +1131,6 @@ impl Paint {
             Self::ProjectedMesh { frame, .. } => frame.validate()?,
             Self::Image { asset, .. } => {
                 VfsPath::new(Mount::Asset, asset).map_err(|e| anyhow::anyhow!("{e}"))?;
-            }
-            Self::Mesh { frame, .. } => {
-                frame.validate()?;
-                for texture in &frame.textures {
-                    ensure!(
-                        crysirror_core::service::frame_history_layer(texture).is_none()
-                            && !texture.starts_with("__surface/"),
-                        "immutable mesh cannot retain live surface/media/frame history"
-                    );
-                    VfsPath::new(Mount::Asset, texture).map_err(|e| anyhow::anyhow!("{e}"))?;
-                }
-            }
-            Self::Puppet { asset, .. } => {
-                VfsPath::new(Mount::Asset, asset).map_err(|e| anyhow::anyhow!("{e}"))?;
-                ensure!(
-                    !asset.to_ascii_lowercase().ends_with(".psb"),
-                    "puppet layers take engine rigs, not PSB (import it first)"
-                );
             }
             Self::Text {
                 text,
@@ -1335,10 +1302,6 @@ fn validate_snapshot(size: [u32; 2], layers: &[LayerSpec]) -> Result<()> {
         "snapshot nesting budget"
     );
     for layer in layers {
-        ensure!(
-            !matches!(layer.paint, Paint::Puppet { .. }),
-            "snapshot dynamic puppet is unsupported"
-        );
         ensure!(
             layer.paint.glyph_reveal_status().is_none_or(|r| r.complete),
             "snapshot dynamic glyph reveal is unsupported"
@@ -1521,70 +1484,6 @@ pub struct Primitive {
     pub uv: [f32; 4],
     pub sampling: ImageSampling,
     pub filter: Option<LayerFilter>,
-    /// Evaluated puppet meshes of a `Paint::Puppet` layer (ADR 0029).
-    pub puppet: Option<Arc<crysirror_puppet::PuppetFrame>>,
-}
-/// Commands to a puppet layer; parameter and motion names are checked
-/// against the rig when the runtime applies them.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum PuppetCommand {
-    /// Ease a parameter to `value` and hold it (overrides motions).
-    SetParameter {
-        parameter: String,
-        value: f32,
-        #[serde(default)]
-        duration_ms: f32,
-    },
-    /// Return a parameter to motion/physics control.
-    ReleaseParameter { parameter: String },
-    /// Start a motion (restarts it if playing).
-    Play {
-        motion: String,
-        #[serde(default)]
-        looping: Option<bool>,
-        #[serde(default = "one")]
-        weight: f32,
-    },
-    /// Fade a motion out; an empty name stops all motions.
-    Stop {
-        #[serde(default)]
-        motion: String,
-    },
-}
-impl PuppetCommand {
-    pub fn validate(&self) -> Result<()> {
-        let ok = match self {
-            Self::SetParameter {
-                parameter,
-                value,
-                duration_ms,
-            } => {
-                !parameter.is_empty()
-                    && value.is_finite()
-                    && duration_ms.is_finite()
-                    && (0.0..=600_000.).contains(duration_ms)
-            }
-            Self::ReleaseParameter { parameter } => !parameter.is_empty(),
-            Self::Play { motion, weight, .. } => {
-                !motion.is_empty() && weight.is_finite() && (0.0..=1.).contains(weight)
-            }
-            Self::Stop { .. } => true,
-        };
-        ensure!(ok, "invalid puppet command");
-        Ok(())
-    }
-}
-/// Saved puppet state of one layer plus commands not yet applied.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PuppetSlot {
-    /// Rig asset the state belongs to; a different rig restarts it.
-    pub asset: String,
-    #[serde(default)]
-    pub state: Option<crysirror_puppet::PuppetState>,
-    #[serde(default)]
-    pub pending: Vec<PuppetCommand>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1598,14 +1497,6 @@ pub struct LayerSystem {
     /// invalidated on rollback/install and reconstructed after deserialization.
     #[serde(skip)]
     child_index: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>>,
-    /// Puppet layers' states by client and layer id (ADR 0029).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    puppets: BTreeMap<u32, BTreeMap<u32, PuppetSlot>>,
-    /// Last evaluated puppet meshes; derived, rebuilt by the runtime.
-    #[serde(skip)]
-    puppet_frames: BTreeMap<(u32, u32), Arc<crysirror_puppet::PuppetFrame>>,
-    #[serde(skip)]
-    dynamic_puppets: BTreeSet<(u32, u32)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     transition: Option<ActiveTransition>,
     #[serde(default)]
@@ -1632,9 +1523,6 @@ impl Clone for TxnSlot {
 
 type SideState = (
     BTreeMap<u32, BTreeMap<u32, SubtreeCrossfade>>,
-    BTreeMap<u32, BTreeMap<u32, PuppetSlot>>,
-    BTreeMap<(u32, u32), Arc<crysirror_puppet::PuppetFrame>>,
-    BTreeSet<(u32, u32)>,
     Option<ActiveTransition>,
     u64,
     MotionTracks,
@@ -2188,11 +2076,6 @@ pub enum LayerCommand {
         id: u32,
         filter: Option<LayerFilter>,
     },
-    /// Drive a puppet layer (ADR 0029).
-    Puppet {
-        id: u32,
-        command: PuppetCommand,
-    },
     /// Start a screen transition owned by this client.
     Transition {
         transition: TransitionSpec,
@@ -2315,9 +2198,6 @@ impl LayerSystem {
                             glyphs.truncate(r.visible_count(glyphs.len()));
                         }
                     }
-                    Paint::Puppet { .. } => {
-                        bail!("prefix capture requires an immutable evaluated puppet mesh")
-                    }
                     _ => {}
                 }
             }
@@ -2327,18 +2207,6 @@ impl LayerSystem {
     }
     pub fn get(&self, client: ClientId, id: u32) -> Option<&LayerSpec> {
         self.clients.get(&client.0)?.get(&id)
-    }
-    /// Inspect an immutable owner-published dynamic mesh frame. This is CPU
-    /// geometry/resource metadata, never a renderer or device pointer.
-    pub fn dynamic_puppet_frame(
-        &self,
-        client: u32,
-        id: u32,
-    ) -> Option<&Arc<crysirror_puppet::PuppetFrame>> {
-        self.dynamic_puppets
-            .contains(&(client, id))
-            .then(|| self.puppet_frames.get(&(client, id)))
-            .flatten()
     }
     /// Whether removing this node would also affect a client-owned child.
     pub fn has_children(&self, client: ClientId, id: u32) -> bool {
@@ -2400,23 +2268,6 @@ impl LayerSystem {
                 matches!(layer.blend, Blend::Normal | Blend::Add | Blend::Subtract | Blend::Multiply | Blend::Screen | Blend::Atop | Blend::AtopMultiply | Blend::AtopScreen | Blend::AtopCopy | Blend::DestinationIn | Blend::DestinationOut | Blend::Opaque | Blend::StoredByte { .. }),
                 "snapshot layer blend is unsupported"
             );
-            if let Some(frame) = self.puppet_frames.get(&(client.0, id)) {
-                let tint = match &layer.paint {
-                    Paint::Puppet { tint, .. } | Paint::Mesh { tint, .. } => *tint,
-                    _ => [255; 4],
-                };
-                layer.paint = Paint::Mesh {
-                    frame: frame.clone(),
-                    tint,
-                };
-                layer.paint.validate()?;
-            } else {
-                ensure!(
-                    !matches!(layer.paint, Paint::Puppet { .. })
-                        && !self.dynamic_puppets.contains(&(client.0, id)),
-                    "snapshot puppet frame has not completed owner publication"
-                );
-            }
             if matches!(&layer.paint, Paint::Snapshot { layers, .. }
                 if 1 + snapshot_nesting(layers) >= MAX_SNAPSHOT_NESTING) {
                 // Capturing the subtree adds another isolated render target.
@@ -2486,9 +2337,6 @@ impl LayerSystem {
     fn side_state(&self) -> SideState {
         (
             self.crossfades.clone(),
-            self.puppets.clone(),
-            self.puppet_frames.clone(),
-            self.dynamic_puppets.clone(),
             self.transition.clone(),
             self.transition_serial,
             self.motions.clone(),
@@ -2530,9 +2378,6 @@ impl LayerSystem {
                 .retain(|client, owner| txn.owners.contains(client) || !owner.is_empty());
             (
                 self.crossfades,
-                self.puppets,
-                self.puppet_frames,
-                self.dynamic_puppets,
                 self.transition,
                 self.transition_serial,
                 self.motions,
@@ -2552,7 +2397,6 @@ impl LayerSystem {
             .apply_in_place(client, commands, &mut journal)
             .and_then(|()| {
                 if !commands.is_empty() { self.targets.advance(); }
-                self.sync_puppets();
                 self.validate_touched(client, journal.keys().copied())
             });
         if let Err(e) = result {
@@ -2569,9 +2413,6 @@ impl LayerSystem {
             }
             (
                 self.crossfades,
-                self.puppets,
-                self.puppet_frames,
-                self.dynamic_puppets,
                 self.transition,
                 self.transition_serial,
                 self.motions,
@@ -2615,7 +2456,7 @@ impl LayerSystem {
                 }
                 LayerCommand::SetOutput { id, target } => {
                     let layer = staged.get(client, *id).context("render output layer missing")?;
-                    ensure!(matches!(layer.paint, Paint::Solid {..} | Paint::Image {..} | Paint::GlyphRun {..} | Paint::Text {..} | Paint::Group {..} | Paint::ProjectedMesh {..} | Paint::Mesh {..}), "render output requires a bitmap, text or mesh drawable");
+                    ensure!(matches!(layer.paint, Paint::Solid {..} | Paint::Image {..} | Paint::GlyphRun {..} | Paint::Text {..} | Paint::Group {..} | Paint::ProjectedMesh {..}), "render output requires a bitmap, text or mesh drawable");
                     if let Some(target) = target {
                         ensure!(staged.targets.allocations.contains_key(&(client.0, *target)), "owned render output target missing");
                         staged.targets.outputs.insert((client.0, *id), *target);
@@ -2915,31 +2756,6 @@ impl LayerSystem {
                     });
                     continue;
                 }
-                LayerCommand::Puppet { id, command } => {
-                    command.validate()?;
-                    let layer = staged
-                        .clients
-                        .get(&client.0)
-                        .and_then(|o| o.get(id))
-                        .context("layer missing")?;
-                    let Paint::Puppet { asset, .. } = &layer.paint else {
-                        bail!("layer {id} is not a puppet")
-                    };
-                    let asset = asset.clone();
-                    let slot = staged
-                        .puppets
-                        .entry(client.0)
-                        .or_default()
-                        .entry(*id)
-                        .or_default();
-                    slot.asset = asset;
-                    ensure!(
-                        slot.pending.len() < 1024,
-                        "too many pending puppet commands"
-                    );
-                    slot.pending.push(command.clone());
-                    continue;
-                }
                 LayerCommand::EndTransition => {
                     ensure!(
                         staged
@@ -3020,12 +2836,6 @@ impl LayerSystem {
                     if let Some(fades) = staged.crossfades.get_mut(&client.0) {
                         fades.retain(|id, f| !remove.contains(id) && !remove.contains(&f.source));
                     }
-                    staged
-                        .dynamic_puppets
-                        .retain(|(c, id)| *c != client.0 || !remove.contains(id));
-                    staged
-                        .puppet_frames
-                        .retain(|(c, id), _| *c != client.0 || !remove.contains(id));
                 }
                 other => {
                     let id = match other {
@@ -3090,89 +2900,6 @@ impl LayerSystem {
                 }
             }
         }
-        Ok(())
-    }
-    /// Keeps exactly one slot per puppet layer; a changed rig restarts it.
-    fn sync_puppets(&mut self) {
-        let clients = &self.clients;
-        for (client, slots) in self.puppets.iter_mut() {
-            slots.retain(|id, slot| {
-                matches!(clients.get(client).and_then(|o| o.get(id)).map(|l| &l.paint),
-                    Some(Paint::Puppet { asset, .. }) if *asset == slot.asset)
-            });
-        }
-        for (client, owner) in &self.clients {
-            for (id, layer) in owner {
-                if let Paint::Puppet { asset, .. } = &layer.paint {
-                    self.puppets
-                        .entry(*client)
-                        .or_default()
-                        .entry(*id)
-                        .or_insert_with(|| PuppetSlot {
-                            asset: asset.clone(),
-                            ..Default::default()
-                        });
-                }
-            }
-        }
-        self.puppets.retain(|_, s| !s.is_empty());
-        let puppets = &self.puppets;
-        self.dynamic_puppets
-            .retain(|(c, id)| clients.get(c).is_some_and(|s| s.contains_key(id)));
-        let dynamic = &self.dynamic_puppets;
-        self.puppet_frames.retain(|(c, id), _| {
-            dynamic.contains(&(*c, *id)) || puppets.get(c).is_some_and(|s| s.contains_key(id))
-        });
-    }
-    /// (client, layer id, rig asset) of every puppet layer.
-    pub fn puppet_layers(&self) -> Vec<(u32, u32, String)> {
-        self.puppets
-            .iter()
-            .flat_map(|(c, s)| s.iter().map(|(id, slot)| (*c, *id, slot.asset.clone())))
-            .collect()
-    }
-    pub fn puppet_slot(&self, client: u32, id: u32) -> Option<&PuppetSlot> {
-        self.puppets.get(&client)?.get(&id)
-    }
-    /// Stores the runtime's evaluation: new state, consumed commands, mesh.
-    pub fn set_puppet(
-        &mut self,
-        client: u32,
-        id: u32,
-        state: crysirror_puppet::PuppetState,
-        frame: Arc<crysirror_puppet::PuppetFrame>,
-    ) -> Result<()> {
-        let slot = self
-            .puppets
-            .get_mut(&client)
-            .and_then(|s| s.get_mut(&id))
-            .context("puppet layer missing")?;
-        slot.state = Some(state);
-        slot.pending.clear();
-        self.puppet_frames.insert((client, id), frame);
-        Ok(())
-    }
-    /// Validate and publish an engine puppet frame on an owned layer.
-    /// The frame is derived state; no fake rig asset or VM renderer is needed.
-    pub fn set_dynamic_puppet(
-        &mut self,
-        client: u32,
-        id: u32,
-        frame: Arc<crysirror_puppet::PuppetFrame>,
-    ) -> Result<()> {
-        frame.validate()?;
-        ensure!(
-            self.clients
-                .get(&client)
-                .is_some_and(|s| s.contains_key(&id)),
-            "dynamic puppet layer missing"
-        );
-        ensure!(
-            self.puppet_slot(client, id).is_none(),
-            "static rig layer cannot also own a dynamic puppet"
-        );
-        self.dynamic_puppets.insert((client, id));
-        self.puppet_frames.insert((client, id), frame);
         Ok(())
     }
     pub fn client_ids(&self) -> impl Iterator<Item = u32> + '_ {
@@ -3308,7 +3035,6 @@ impl LayerSystem {
             );
         }
         if !specs.is_empty() { staged.targets.advance(); }
-        staged.sync_puppets();
         staged.validate()?;
         *self = staged;
         Ok(())
@@ -3325,18 +3051,6 @@ impl LayerSystem {
                 && self.clients.values().map(BTreeMap::len).sum::<usize>() <= MAX_LAYERS,
             "layer count"
         );
-        for (client, slots) in &self.puppets {
-            for (id, slot) in slots {
-                ensure!(
-                    matches!(self.clients.get(client).and_then(|o| o.get(id)).map(|l| &l.paint),
-                        Some(Paint::Puppet { asset, .. }) if *asset == slot.asset),
-                    "puppet state without its puppet layer"
-                );
-                for c in &slot.pending {
-                    c.validate()?;
-                }
-            }
-        }
         if let Some(owner) = self.clients.get(&client.0) {
             ensure!(owner.values().map(|s|s.pose_copies.as_ref().map_or(0,|c|c.poses.len())).sum::<usize>()<=4096,"client pose copy budget");
             for id in ids {
@@ -3370,18 +3084,6 @@ impl LayerSystem {
                 && self.clients.values().map(BTreeMap::len).sum::<usize>() <= MAX_LAYERS,
             "layer count"
         );
-        for (client, slots) in &self.puppets {
-            for (id, slot) in slots {
-                ensure!(
-                    matches!(self.clients.get(client).and_then(|o| o.get(id)).map(|l| &l.paint),
-                        Some(Paint::Puppet { asset, .. }) if *asset == slot.asset),
-                    "puppet state without its puppet layer"
-                );
-                for c in &slot.pending {
-                    c.validate()?;
-                }
-            }
-        }
         for owner in self.clients.values() {
             ensure!(owner.values().map(|s|s.pose_copies.as_ref().map_or(0,|c|c.poses.len())).sum::<usize>()<=4096,"client pose copy budget");
             for (id, s) in owner {
@@ -3613,10 +3315,6 @@ impl LayerSystem {
                     uv,
                     sampling,
                     filter,
-                    puppet: match &spec.paint {
-                        Paint::Mesh { frame, .. } => Some(frame.clone()),
-                        _ => self.puppet_frames.get(&(*client, spec.id)).cloned(),
-                    },
                 }});
               }
             }
@@ -3659,7 +3357,6 @@ pub fn rectangle(
         uv: [0., 0., 1., 1.],
         sampling: ImageSampling::default(),
         filter: None,
-        puppet: None,
     }
 }
 

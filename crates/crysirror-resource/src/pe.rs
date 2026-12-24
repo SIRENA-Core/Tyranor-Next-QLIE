@@ -193,16 +193,6 @@ mod tests {
     }
 }
 
-/// A bounded RT_MENU resource, read as immutable data from the PE file.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PeMenuResource {
-    /// Original resource identifier, or named resource key.
-    pub name: PeResourceName,
-    /// Original Windows language identifier.
-    pub language: u16,
-    /// Shared MENU/MENUEX format tree; no native code or window handles.
-    pub template: crate::pe_menu::MenuTemplate,
-}
 /// Owned PE resource key; does not identify executable code.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PeResourceName {
@@ -210,60 +200,6 @@ pub enum PeResourceName {
     Id(u32),
     /// Named resource in Unicode.
     Name(String),
-}
-impl PeData<'_> {
-    /// Read all bounded RT_MENU language variants. Resources are parsed on the
-    /// CPU; this never loads the module as executable code or creates a menu.
-    pub fn menu_templates(&self) -> Result<Vec<PeMenuResource>> {
-        use pelite::resources::{FindError, Name};
-        let image = pelite::PeFile::from_bytes(self.bytes).context("PE resource header")?;
-        let resources = image.resources().context("PE resource directory")?;
-        let directory = match resources
-            .root()?
-            .get_dir(Name::Id(pelite::image::RT_MENU as u32))
-        {
-            Ok(dir) => dir,
-            Err(FindError::NotFound) => return Ok(Vec::new()),
-            Err(e) => return Err(e).context("PE MENU directory"),
-        };
-        let mut rows = Vec::new();
-        let mut bytes_total = 0usize;
-        for resource in directory.entries() {
-            let name = match resource.name()? {
-                Name::Id(id) => PeResourceName::Id(id),
-                Name::Wide(s) => {
-                    PeResourceName::Name(String::from_utf16(s).context("PE menu name encoding")?)
-                }
-                Name::Str(s) => PeResourceName::Name(s.into()),
-            };
-            let languages = resource
-                .entry()?
-                .dir()
-                .context("PE menu language directory missing")?;
-            for language in languages.entries() {
-                ensure!(rows.len() < 32, "PE menu resource count budget");
-                let language_id = match language.name()? {
-                    Name::Id(id) => u16::try_from(id).context("PE menu language range")?,
-                    _ => anyhow::bail!("named PE menu language is unsupported"),
-                };
-                let data = language.entry()?.data().context("PE menu data missing")?;
-                bytes_total = bytes_total
-                    .checked_add(data.size())
-                    .context("PE menu byte overflow")?;
-                ensure!(
-                    bytes_total <= 4 * 1024 * 1024,
-                    "PE cumulative menu byte budget"
-                );
-                let template = crate::pe_menu::MenuTemplate::parse(data.bytes()?)?;
-                rows.push(PeMenuResource {
-                    name: name.clone(),
-                    language: language_id,
-                    template,
-                });
-            }
-        }
-        Ok(rows)
-    }
 }
 
 mod raw_resources;

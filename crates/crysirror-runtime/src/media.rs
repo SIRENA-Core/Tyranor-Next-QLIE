@@ -13,9 +13,8 @@ use crysirror_core::{
     service::{AssetReader, AudioParameters, AudioPcm16Gain, AudioRequest, ClientStorage, PcmAudio, PcmBus},
     state::ClientId,
 };
-use crysirror_video::mgv;
 use crysirror_video::{
-    amv, asf, avi, cmv, flv, imoavi, isobmff, theora, webm,
+    asf, avi, imoavi, isobmff, theora, webm,
     mpeg::{self, VideoFrame},
 };
 use serde::{Deserialize, Serialize};
@@ -491,7 +490,6 @@ impl Workers {
         let frame_duration = frame_ms.clone();
         let metadata = Arc::new(Mutex::new(None));
         let stream_metadata = metadata.clone();
-        let mgv_source = source.clone();
         let workers_video_budget = video_budget.clone();
         std::thread::Builder::new()
             .name("crysirror-media-video".into())
@@ -506,7 +504,7 @@ impl Workers {
                     }
                     let mut video_reader = AssetCursor::new(video_input.reader()?)?;
                     let mp4 = mp4_input(&mut video_reader)?;
-                    if control.is_some() { ensure!(cmv::is_input(&mut video_reader)?, "indexed playback needs CMV"); }
+                    if control.is_some() { anyhow::bail!("indexed playback is not enabled in QLIE build"); }
                     let decode_ms = std::cell::Cell::new(0);
                     let publish_metadata = |info: crysirror_video::VideoMetadata| -> Result<()> {
                         crysirror_image::rgba_len(info.size[0], info.size[1])?;
@@ -558,55 +556,11 @@ impl Workers {
                                 break;
                             }
                         }
-                    } else if mgv::is_input(&mut video_reader)? {
-                        let (offset, length) = mgv::Layout::read(&mut video_reader)?.video;
-                        let range = crysirror_resource::subrange(mgv_source.reader()?, offset, length)?;
-                        theora::decode_video_with_metadata(AssetCursor::new(range)?,
-                            || stop.load(Ordering::Acquire), publish_metadata, publish)?;
-                    } else if cmv::is_input(&mut video_reader)? {
-                        let mut decoder = cmv::Movie::new(video_reader)?;
-                        publish_metadata(decoder.metadata())?;
-                        if let Some(control) = &control {
-                            let _ = control.index.set(decoder.frame_index());
-                        }
-                        let mut first = true;
-                        while !stop.load(Ordering::Acquire) {
-                            let target = if let Some(control) = &control {
-                                if first { Some(0) } else {
-                                    match control.targets.recv() { Ok(index) => Some(index), Err(_) => break }
-                                }
-                            } else { None };
-                            first = false;
-                            let start = std::time::Instant::now();
-                            let frame = match target {
-                                Some(index) => decoder.decode_at(index)?,
-                                None => decoder.decode_next()?,
-                            };
-                            let Some(frame) = frame else { break; };
-                            decode_ms.set(start.elapsed().as_millis() as u64);
-                            if !publish(VideoFrame {
-                                pts_ms: i64::try_from(frame.pts_ms)?,
-                                width: frame.width, height: frame.height, rgba: frame.rgba,
-                            })? { break; }
-                        }
                     } else if avi::stream::is_input(&mut video_reader)? {
                         let mut movie = avi::stream::Movie::open(video_reader)?;
                         publish_metadata(movie.metadata())?;
                         while let Some(frame) = movie.next_picture(|| stop.load(Ordering::Acquire))? {
                             if !publish(frame)? { break; }
-                        }
-                    } else if flv::is_input(&mut video_reader)? {
-                        let mut stream = flv::FlvStream::new(video_reader, || stop.load(Ordering::Acquire))?;
-                        publish_metadata(stream.metadata())?;
-                        while let Some(frame) = stream.next_picture(|| stop.load(Ordering::Acquire))? {
-                            if !publish(VideoFrame {
-                                pts_ms: i64::try_from(frame.pts_ms)?,
-                                width: frame.width,
-                                height: frame.height,
-                                rgba: frame.rgba,
-                            })? {
-                                break;
-                            }
                         }
                     } else if webm::is_input(&mut video_reader)? {
                         webm::decode_video_with_metadata(video_reader,
@@ -622,16 +576,6 @@ impl Workers {
                         video_reader.seek(SeekFrom::Start(0))?;
                         errors.lock().unwrap_or_else(|e| e.into_inner()).plain_ogg = magic == *b"OggS";
                         theora::decode_video_with_metadata(video_reader, || stop.load(Ordering::Acquire), publish_metadata, publish)?;
-                    } else if amv::is_input(&mut video_reader)? {
-                        let info = amv::info(&mut video_reader)?;
-                        let numerator = u128::from(info.frames) * u128::from(info.scale) * 1000;
-                        let denominator = u128::from(info.rate);
-                        publish_metadata(crysirror_video::VideoMetadata {
-                            size: [info.width, info.height],
-                            duration_ms: Some(u64::try_from((numerator + denominator / 2) / denominator)?),
-                            frame_ms: Some(info.frame_ms),
-                        })?;
-                        amv::decode_video(video_reader, || stop.load(Ordering::Acquire), publish)?;
                     } else {
                         if let Some(info) = mpeg::sequence_info(&mut video_reader)? {
                             publish_metadata(crysirror_video::VideoMetadata {
@@ -690,11 +634,6 @@ impl Workers {
                             }
                             container = Some(crysirror_audio::movie_audio::Container::Matroska);
                         }
-                        if container.is_none() && amv::is_input(&mut reader)? {
-                            // AlphaMovie carries no audio stream.
-                            let _ = tx.send(None);
-                            return Ok(());
-                        }
                         let mut builder = None;
                         let mut input_samples = 0usize;
                         let mut reservation = audio_budget.reserve(0)?;
@@ -726,22 +665,6 @@ impl Workers {
                         };
                         if let Some(container) = container {
                             crysirror_audio::movie_audio::decode(source.reader()?, container, || stop.load(Ordering::Acquire), |c| accept(c.pts_ms, c.sample_rate, c.channels, DecodedSamples::F32(c.samples)))?;
-                        } else if flv::is_input(&mut reader)? {
-                            crysirror_audio::movie_audio::decode_flv(
-                                reader,
-                                || stop.load(Ordering::Acquire),
-                                |c| accept(c.pts_ms, c.sample_rate, c.channels, DecodedSamples::F32(c.samples)),
-                            )?;
-                        } else if mgv::is_input(&mut reader)? {
-                            if let Some((offset, length)) = mgv::Layout::read(&mut reader)?.audio {
-                                let range = crysirror_resource::subrange(source.reader()?, offset, length)?;
-                                theora::decode_audio(AssetCursor::new(range)?, || stop.load(Ordering::Acquire), |c| accept(c.pts_ms, c.sample_rate, c.channels, DecodedSamples::F32(c.samples)))?;
-                            }
-                        } else if cmv::is_input(&mut reader)? {
-                            if let Some((offset, length)) = cmv::Index::read(&mut reader)?.audio {
-                                let range = crysirror_resource::subrange(source.reader()?, offset, length)?;
-                                theora::decode_audio(AssetCursor::new(range)?, || stop.load(Ordering::Acquire), |c| accept(c.pts_ms, c.sample_rate, c.channels, DecodedSamples::F32(c.samples)))?;
-                            }
                         } else if avi::stream::is_input(&mut reader)? {
                             avi::stream::Movie::open(reader)?.pcm(|| stop.load(Ordering::Acquire), |pts, rate, ch, pcm| accept(pts, rate, ch, DecodedSamples::I16(pcm)))?;
                         } else if asf::is_asf(&mut reader)? {

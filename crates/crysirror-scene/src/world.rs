@@ -195,9 +195,6 @@ pub struct EntitySpec {
     /// Particle emitter (visual).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub particles: Option<crate::components::EmitterSpec>,
-    /// Engine-owned modular visual effects system (ADR 0064).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub vfx: Option<crysirror_vfx::SystemSpec>,
     /// World-direction cosine-convolved RGB irradiance polynomial (Y,Z,X order).
     /// Per entity, not a new copy of the material or of the skinned mesh.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -398,10 +395,6 @@ pub enum WorldCommand {
     SetParticles {
         id: u32,
         particles: Option<crate::components::EmitterSpec>,
-    },
-    SetVfx {
-        id: u32,
-        vfx: Option<crysirror_vfx::SystemSpec>,
     },
     /// Replace the per-entity part of a program draw (constant data,
     /// textures, samplers, state); the entity's geometry becomes it.
@@ -745,7 +738,6 @@ impl World {
                         | WorldCommand::SetGameplay { id, .. }
                         | WorldCommand::SetAi { id, .. }
                         | WorldCommand::SetParticles { id, .. }
-                        | WorldCommand::SetVfx { id, .. }
                         | WorldCommand::SetProgram { id, .. }
                         | WorldCommand::SetDiffuseProbe { id, .. }
                         | WorldCommand::SetLight { id, .. }
@@ -792,7 +784,6 @@ impl World {
                         WorldCommand::SetParticles { particles, .. } => {
                             spec.particles = particles.clone()
                         }
-                        WorldCommand::SetVfx { vfx, .. } => spec.vfx = vfx.clone(),
                         WorldCommand::SetProgram { program, .. } => {
                             program.validate()?;
                             spec.geometry = Some(crate::model::Geometry::Program(program.clone()))
@@ -890,13 +881,6 @@ impl World {
                 }
                 if let Some(p) = &e.spec.particles {
                     p.validate()?;
-                }
-                if let Some(vfx) = &e.spec.vfx {
-                    vfx.compile()?;
-                    ensure!(
-                        e.spec.particles.is_none(),
-                        "choose either legacy particles or modular vfx on an entity"
-                    );
                 }
                 if let Some(sh) = &e.spec.diffuse_probe {
                     ensure!(sh.iter().flatten().all(|x| x.is_finite()), "non-finite diffuse probe");

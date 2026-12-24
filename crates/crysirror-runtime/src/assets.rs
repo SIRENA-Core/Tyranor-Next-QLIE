@@ -118,8 +118,6 @@ impl Assets {
         let mut decoders = crysirror_image::DecoderRegistry::default();
         #[cfg(feature = "arc-formats")]
         crysirror_formats_arc::register_images(&mut decoders)?;
-        #[cfg(feature = "blackcyc-formats")]
-        crysirror_formats_blackcyc::register_images(&mut decoders)?;
         Ok(Self {
             published_images: Default::default(),
             frame_surfaces: None,

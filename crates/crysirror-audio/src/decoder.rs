@@ -159,19 +159,7 @@ pub fn open_memory(bytes: Arc<[u8]>, extension: Option<&str>) -> Result<Box<dyn 
     if crate::wave_box::WaveBoxInfo::parse(&bytes).is_some() {
         return open_asset(Arc::new(crysirror_core::service::MemoryAssetReader(bytes)),extension);
     }
-    if bytes.starts_with(b"XVAG") {
-        return crate::xvag::open(Box::new(Cursor::new(bytes)));
-    }
-    if bytes.starts_with(b"MV2X") {
-        return crate::mv2::open(Box::new(Cursor::new(bytes)));
-    }
-    if bytes.starts_with(b"XPCM") {
-        return crate::circus::open_reader(Box::new(Cursor::new(bytes)));
-    }
     if let Some(source) = crate::synth::open(bytes.clone(), extension)? {
-        return Ok(source);
-    }
-    if let Some(source) = crate::native::open_if_native(bytes.clone())? {
         return Ok(source);
     }
     Ok(Box::new(Stream::from_bytes(bytes, extension)?))
@@ -189,31 +177,6 @@ pub fn open_reader(
         let mut bytes = Vec::new();
         reader.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
         return crate::synth::open(Arc::from(bytes), extension)?.context("synth decoder absent");
-    }
-    if reader.is_seekable() {
-        let start = reader.stream_position()?;
-        let mut prefix = [0u8; 4];
-        let mut count = 0;
-        while count < prefix.len() {
-            let n = reader.read(&mut prefix[count..])?;
-            if n == 0 {
-                break;
-            }
-            count += n;
-        }
-        reader.seek(SeekFrom::Start(start))?;
-        if &prefix[..count] == b"XVAG" {
-            return crate::xvag::open(reader);
-        }
-        if &prefix[..count] == b"MV2X" {
-            return crate::mv2::open(reader);
-        }
-        if prefix[..count].starts_with(b"XPCM") {
-            return crate::circus::open_reader(reader);
-        }
-        if crate::native::may_be_nwa(&prefix[..count]) {
-            return crate::native::open_reader(reader);
-        }
     }
     Ok(Box::new(Stream::open(reader, extension)?))
 }

@@ -31,61 +31,13 @@ impl Renderer {
         if p.coverage==crysirror_scene::layer::coverage::Operation::Write {
             //The ordered writer is admitted before whole-face near/cull
             //rejection, even when projection produces no surviving triangles.
-            draws.push(Draw{ depth: None,rgba_contribution:false,output:None,feedback_source:None,owner:p.owner,coverage:p.coverage,key:"solid:white".into(),range:0..0,clip:None,blend:Blend::Normal,opaque_stored_overwrite:false,use_raw:false,capture_after:false,filter:None,program:None});
+            draws.push(Draw{ depth: None,rgba_contribution:false,output:None,feedback_source:None,owner:p.owner,coverage:p.coverage,key:"solid:white".into(),range:0..0,clip:None,blend:Blend::Normal,opaque_stored_overwrite:false,use_raw:false,capture_after:false,filter:None});
         }
         let mut tint = geometry::tint(*tint);
         tint[3] *= f32::from(p.opacity) / 255.;
         for part in &frame.parts {
-            if let Some(program) = &part.program {
-                // A part program: its own images and samplers, no layer
-                // filter stage. The layer tint/opacity multiply its output.
-                let mut keys = Vec::with_capacity(program.images.len());
-                let mut ready = true;
-                for image in &program.images {
-                    let key = match &image.asset {
-                        Some(asset) => {
-                            let key = Self::image_key(assets, p.owner, asset)?;
-                            ready &= self.ensure_image(assets, p.owner, asset, &key)?;
-                            key
-                        }
-                        None => "solid:white".to_owned(),
-                    };
-                    keys.push((key, image.linear, image.repeat));
-                }
-                if !ready {
-                    continue;
-                }
-                let blend = part.blend.unwrap_or(p.blend);
-                let start = vertices.len() as u32;
-                let mut varyings = Vec::with_capacity(part.indices.len() * program.varyings.len());
-                for index in &part.indices {
-                    let v = &part.vertices[*index as usize];
-                    vertices.push(clip_sampling::mesh_vertex(p, canvas, frame.size, v, tint, -1.));
-                    varyings.extend_from_slice(&v.varyings);
-                }
-                let views: Vec<(&wgpu::TextureView, bool, bool)> =
-                    keys.iter().map(|(k, linear, repeat)| (&self.textures[k].view, *linear, *repeat)).collect();
-                // Owned targets have no depth buffer: only frame draws test.
-                let depth = (output.is_none() && part.depth_test).then_some(part.depth_write);
-                let index = self.programs.prepare_mesh(&self.gpu.device, &self.draw_pipelines, self.format, program, blend, depth, &views, &varyings)?;
-                draws.push(Draw {
-                    depth,
-                    rgba_contribution: false,
-                    output: output.clone(),
-                    feedback_source: None,
-                    owner: p.owner,
-                    coverage: p.coverage,
-                    key: keys[0].0.clone(),
-                    range: start..vertices.len() as u32,
-                    clip: p.clip,
-                    blend,
-                    opaque_stored_overwrite: false,
-                    use_raw: false,
-                    capture_after: false,
-                    filter: None,
-                    program: Some(index),
-                });
-                continue;
+            if part.program.is_some() {
+                anyhow::bail!("programmable mesh filter shaders are not enabled in QLIE build");
             }
             let key = if let Some(asset) = &part.texture {
                 let key = Self::sampled_image_key_filter(
@@ -162,7 +114,7 @@ impl Renderer {
                     key:key.clone(),range:first..(first+step).min(end),clip:p.clip,blend,
                     opaque_stored_overwrite:false,
                     use_raw,
-                    capture_after:false,filter:filter_keys.clone(),program:None,
+                    capture_after:false,filter:filter_keys.clone(),
                 });
             }
         }

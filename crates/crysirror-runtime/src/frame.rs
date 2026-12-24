@@ -66,7 +66,6 @@ impl Drop for ModelLease {
 
 fn generated_world_models(
     world: &crysirror_scene::world::World,
-    vfx: &crysirror_vfx::FrameSnapshot,
 ) -> Vec<(ClientId, String)> {
     let mut out = Vec::new();
     for client_id in world.client_ids() {
@@ -87,25 +86,6 @@ fn generated_world_models(
         && hdr.starts_with("__crysirror/")
     {
         out.push((ClientId(*owner), hdr.clone()));
-    }
-    for (client_id, render) in vfx
-        .emitters
-        .iter()
-        .map(|e| (e.client, &e.render))
-        .chain(
-            vfx.gpu_emitters
-                .iter()
-                .map(|e| (e.client, &e.emitter.spec.render)),
-        )
-    {
-        if let crysirror_vfx::RenderSpec::Mesh {
-            mesh: crysirror_vfx::MeshShape::Asset { path },
-            ..
-        } = render
-            && path.starts_with("__crysirror/")
-        {
-            out.push((ClientId(client_id), path.clone()));
-        }
     }
     out.sort();
     out.dedup();
@@ -186,34 +166,20 @@ impl PendingFrame {
 }
 impl Runtime {
     pub fn schedule_render_snapshot(&mut self) -> Result<PendingFrame> {
-        self.vfx.update(
-            &self.host.engine.world,
-            self.host.now_ms(),
-            &self.assets.cpu_tasks(),
-        )?;
         let frame = self.profiler.frame();
         let _span = self.profiler.span(frame, "snapshot.freeze");
         let transition = self.render_transition()?;
-        let vfx = self.vfx.frame();
         let model_lease = self
             .model_leases
-            .acquire(generated_world_models(&self.host.engine.world, &vfx));
+            .acquire(generated_world_models(&self.host.engine.world));
         let state = Arc::new(self.host.engine.clone());
         let base = self.project.scene3d.clone();
         let mut graph = FrameGraph::new(self.profiler.clone(), frame);
         let state1 = state.clone();
-        let vfx_epoch = self.vfx.epoch();
-        let vfx_visible = self.vfx.visible_systems();
         let base1 = base.clone();
         let p = graph.add("extract.pbr", &[], move |cancel, _| {
             cancel.check()?;
-            let mut p = state1.world.pbr_scene(base1.as_ref())?;
-            if let Some(p) = &mut p {
-                p.vfx = Some(vfx);
-                p.vfx_epoch = vfx_epoch;
-                p.vfx_visible = Some(vfx_visible);
-            }
-            Ok(Part::Pbr(p))
+            Ok(Part::Pbr(state1.world.pbr_scene(base1.as_ref())?))
         })?;
         let state2 = state.clone();
         let s = graph.add("extract.simple", &[], move |cancel, _| {

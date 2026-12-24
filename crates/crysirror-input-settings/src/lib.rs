@@ -2,16 +2,11 @@
 //! Device profiles shared by native host frontends. No window or GPU ownership.
 use anyhow::{Context, Result, ensure};
 use crysirror_core::service::{InputFrame, buttons};
-use crysirror_engine::input_api::{ActionBinding, ActionMap, Binding, BindingProfile};
+pub mod input_api;
+use crate::input_api::{ActionBinding, ActionMap, Binding, BindingProfile};
 use crysirror_gamepad::{DeviceInfo, GamepadEvent, PadAxis, PadButton};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
-#[cfg(all(
-    feature = "native",
-    any(target_os = "macos", target_os = "windows", target_os = "linux")
-))]
-pub mod native;
-
 pub mod mobile;
 
 pub const BUTTONS: [PadButton; 17] = [
@@ -284,11 +279,40 @@ impl Settings {
             bytes.len() <= 1024 * 1024,
             "input profile file exceeds 1 MiB"
         );
-        let mut file = tempfile::NamedTempFile::new_in(parent)?;
+        static TEMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         use std::io::Write;
-        file.write_all(&bytes)?;
-        file.as_file().sync_all()?;
-        file.persist(&self.path).map_err(|e| e.error)?;
+        let mut staged = None;
+        for _ in 0..32 {
+            let seq = TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let candidate = parent.join(format!(
+                ".input-profile-{}-{seq}.tmp",
+                std::process::id()
+            ));
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&candidate)
+            {
+                Ok(file) => {
+                    staged = Some((candidate, file));
+                    break;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        let (tmp_path, mut file) = staged.context("allocate temporary input profile file")?;
+        let write_result = (|| -> Result<()> {
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&tmp_path, &self.path)?;
+            Ok(())
+        })();
+        if write_result.is_err() {
+            let _ = std::fs::remove_file(&tmp_path);
+        }
+        write_result?;
         self.store = next;
         if let Some(id) = self.selected {
             self.devices

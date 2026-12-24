@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Normalized gamepad input; enable the native feature for desktop device discovery.
+//! Normalized gamepad input types and touch-gamepad layout helpers.
 use serde::{Deserialize, Serialize};
 
 pub mod touch;
-
-#[cfg(feature = "native")]
-mod native;
-#[cfg(feature = "native")]
-mod worker;
-#[cfg(feature = "native")]
-pub use worker::Backend;
 
 /// Maximum simultaneously connected devices in the engine input contract.
 pub const MAX_GAMEPADS: usize = 16;

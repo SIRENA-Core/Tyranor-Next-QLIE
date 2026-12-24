@@ -1,4 +1,0 @@
-interface:
-  display_name: "CrySirror Reverse Engineering"
-  short_description: "Trace original engine behavior, ABI and formats"
-  default_prompt: "Use $crysirror-reverse-engineering to trace this behavior in the original program and map it for CrySirror."

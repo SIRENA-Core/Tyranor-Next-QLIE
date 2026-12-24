@@ -169,7 +169,6 @@ impl Builder {
                     if !matches!(p.blend, Blend::Normal | Blend::AtopCopy)
                         || p.filter.is_some()
                         || p.composite.is_some()
-                        || p.puppet.is_some()
                         || p.output.is_some()
                         || p.target.is_some()
                         || p.coverage != crate::layer::coverage::Operation::None

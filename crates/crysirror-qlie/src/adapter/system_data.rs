@@ -252,6 +252,35 @@ fn read_shipped_config(
     }
     Ok(None)
 }
+fn read_native_overlay_file(
+    path: std::path::PathBuf,
+    cancel: &crysirror_tasks::Cancellation,
+) -> Result<Option<(String, Vec<u8>)>> {
+    use std::io::Read as _;
+    cancel.check()?;
+    let file = match std::fs::File::open(&path) {
+        Ok(f) => f,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            log::warn!(
+                "QLIE native SystemData overlay unreadable ({}): {error}",
+                path.display()
+            );
+            return Ok(None);
+        }
+    };
+    let mut bytes = Vec::new();
+    file.take(LIMIT + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > LIMIT {
+        log::warn!(
+            "QLIE native SystemData overlay exceeds {} bytes ({}), ignored",
+            LIMIT,
+            path.display()
+        );
+        return Ok(None);
+    }
+    Ok(Some((path.display().to_string(), bytes)))
+}
 fn read_native_overlay(
     storage: Arc<dyn ClientStorage>,
     cancel: &crysirror_tasks::Cancellation,
@@ -371,7 +400,12 @@ impl QlieVm {
             let config = storage.clone();
             let shipped_config = storage.clone();
             let key = self.save_key();
-            if self.config.overlay_pc_system_data {
+            if let Some(path) = self.config.pc_system_data_path.clone() {
+                self.system_data.overlay_boot = Some(
+                    self.pool
+                        .spawn(move |cancel| read_native_overlay_file(path, &cancel))?,
+                );
+            } else if self.config.overlay_pc_system_data {
                 let overlay_storage = storage.clone();
                 self.system_data.overlay_boot = Some(
                     self.pool
@@ -888,5 +922,31 @@ mod tests {
         // Once Font[0].Name is recorded, even an explicit Style=0 is respected.
         let customized_user = "MessageSpeed=5\r\nFont[0].Name=Sans\r\nFont[0].Style=0\r\nFont[0].StyleColor=0\r\nFont[0].AA=1\r\n";
         assert!(!is_unseeded_font0_stub(customized_user, shipped));
+    }
+
+    #[test]
+    fn explicit_pc_system_data_path_reads_staged_native_file() {
+        let cancel = crysirror_tasks::Cancellation::default();
+        let pc = super::super::native_system_data::build_test_unicode_envelope(
+            &[],
+            &[("Map\\Gallery", 1)],
+            &[],
+            77,
+        );
+        let dir = std::env::temp_dir().join(format!(
+            "crysirror-qlie-pc-sysdata-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("SystemData.dat");
+        std::fs::write(&file, &pc).unwrap();
+        let (source, bytes) = read_native_overlay_file(file.clone(), &cancel)
+            .unwrap()
+            .expect("staged file loaded");
+        assert!(source.contains("SystemData.dat"));
+        assert_eq!(bytes, pc);
+        let missing = read_native_overlay_file(dir.join("missing.dat"), &cancel).unwrap();
+        assert!(missing.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1,3 +1,0 @@
-LIBRARY dep.dll
-EXPORTS
-  dep_mul@8

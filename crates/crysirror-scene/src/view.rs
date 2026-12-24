@@ -1142,12 +1142,6 @@ pub struct PbrLight {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct PbrScene {
-    /// Immutable engine simulation product. No device or renderer-owned state.
-    pub vfx: Option<std::sync::Arc<crysirror_vfx::FrameSnapshot>>,
-    /// Derived VFX lifetime epoch; changed on runtime restore/replacement.
-    pub vfx_epoch: u64,
-    /// GPU simulations continue while hidden; this set controls drawing only.
-    pub vfx_visible: Option<std::sync::Arc<std::collections::BTreeSet<u64>>>,
     /// World simulation time (seconds) for visual simulations.
     pub time: f32,
     pub emitters: Vec<ParticleEmitter>,
@@ -1193,7 +1187,6 @@ impl World {
                         .into_iter()
                         .any(|(_, _, spec)| {
                             spec.material.is_some()
-                                || spec.vfx.is_some()
                                 || spec.particles.is_some()
                         })
                 })
@@ -1410,9 +1403,6 @@ impl World {
             }
         }
         Ok(Some(PbrScene {
-            vfx: None,
-            vfx_epoch: 0,
-            vfx_visible: None,
             time: self.elapsed_ms as f32 / 1000.,
             emitters,
             camera,

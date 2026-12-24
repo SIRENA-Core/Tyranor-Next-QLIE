@@ -9,13 +9,9 @@ use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
-pub(crate) mod bitmap_text;
 pub(crate) mod encoded;
-pub(crate) mod frame_image;
 pub(crate) mod glyph;
 pub(crate) mod glyph_batch;
-pub(crate) mod vector_scene;
-pub(crate) mod spectrum;
 
 /// Live decoded resources plus in-flight decode/effect scratch.
 const BUDGET: usize = 1024 * 1024 * 1024;
@@ -86,39 +82,6 @@ impl ImageResource for Resource {
 struct Job {
     task: Option<Task<Arc<dyn ImageResource>>>,
     state: ImageProcessState,
-}
-pub(crate) fn begin_packed(
-    owner: ClientId,
-    spec: PackedImageSpec,
-    pool: TaskPool,
-    memory: Arc<AtomicUsize>,
-) -> Result<ImageJob> {
-    let bytes = crysirror_image::rgba_len(spec.size[0], spec.size[1])
-        .map_err(|e| Error::Io(e.to_string()))?;
-    if bytes > 64 * 1024 * 1024 || spec.bytes.len() != bytes / 4 * spec.layout.bytes_per_pixel() {
-        return Err(Error::Limit("packed image bytes"));
-    }
-    let output = Charge::new(memory.clone(), bytes)?;
-    let scratch = Charge::new(memory, bytes * 2 + spec.bytes.len())?;
-    let task = pool
-        .reserve()
-        .map_err(|e| Error::Io(e.to_string()))?
-        .spawn(move |cancel| {
-            let _scratch = scratch;
-            cancel.check()?;
-            let image = crysirror_image::packed_pixels::decode(
-                spec.size,
-                spec.layout,
-                &spec.bytes,
-                &|| cancel.check(),
-            )?;
-            resource_from_surface(owner, image, output, &|| cancel.check())
-        })
-        .map_err(|e| Error::Io(e.to_string()))?;
-    Ok(Box::new(Job {
-        task: Some(task),
-        state: ImageProcessState::Pending,
-    }))
 }
 impl ImageProcess for Job {
     fn poll(&mut self) -> Result<ImageProcessState> {
@@ -236,55 +199,13 @@ fn parse_effect_chain(effects: &[u8]) -> Result<Vec<ImageEffect>> {
     }
     Ok(effects)
 }
-fn effect_scratch_factor(effects: &[ImageEffect]) -> usize {
-    if effects
-        .iter()
-        .any(|e| matches!(e, ImageEffect::GaussianBlur { .. }))
-    {
-        16
-    } else if effects
-        .iter()
-        .any(|e| matches!(e, ImageEffect::BoxBlur { .. }))
-    {
-        10
-    } else if effects
-        .iter()
-        .any(|e| matches!(e, ImageEffect::IntegerRaster { .. }))
-    {
-        6
-    } else {
-        3
-    }
+fn effect_scratch_factor(_effects: &[ImageEffect]) -> usize {
+    3
 }
 fn effect_output_size(mut size: [u32; 2], effects: &[ImageEffect]) -> Result<[u32; 2]> {
     for effect in effects {
         match effect {
-            ImageEffect::NinePatch{width,height}=>{size=[*width,*height];}
-            ImageEffect::TileCompose{spec}=>{size=spec.canvas;}
-            ImageEffect::CoverageBitmap{spec}=>{size=spec.size;}
-            ImageEffect::GlyphCoverageBlur{radius,..}=>{
-                size=[size[0].checked_add(radius*2).ok_or(Error::Limit("coverage width"))?,size[1].checked_add(radius*2).ok_or(Error::Limit("coverage height"))?];
-            }
-            ImageEffect::RadialWavePair{spec}=>{size=spec.canvas;}
-            ImageEffect::RectMap { spec } => {
-                size = spec.output_size.unwrap_or(size);
-            }
-            ImageEffect::BoxReduce { spec } => {
-                size = spec
-                    .output_size(size)
-                    .map_err(|e| Error::Io(e.to_string()))?
-            }
             ImageEffect::ResizeByte { spec } => {
-                size = spec
-                    .output_size(size)
-                    .map_err(|e| Error::Io(e.to_string()))?
-            }
-            ImageEffect::RectResampleByte256 { spec } => {
-                size = spec
-                    .output_size(size)
-                    .map_err(|e| Error::Io(e.to_string()))?
-            }
-            ImageEffect::RectResampleByte255 { spec } => {
                 size = spec
                     .output_size(size)
                     .map_err(|e| Error::Io(e.to_string()))?
@@ -293,28 +214,6 @@ fn effect_output_size(mut size: [u32; 2], effects: &[ImageEffect]) -> Result<[u3
                 size = crysirror_image::canvas_margins::output_size(size, *margins)
                     .map_err(|e| Error::Io(e.to_string()))?
             }
-            ImageEffect::TriangularBlur { spec } => {
-                size[0] = size[0]
-                    .checked_add(spec.padding[0])
-                    .and_then(|v| v.checked_add(spec.padding[2]))
-                    .ok_or(Error::Limit("triangular blur output width"))?;
-                size[1] = size[1]
-                    .checked_add(spec.padding[1])
-                    .and_then(|v| v.checked_add(spec.padding[3]))
-                    .ok_or(Error::Limit("triangular blur output height"))?;
-            }
-            ImageEffect::Resize { width, height }
-            | ImageEffect::ResizeNearest { width, height }
-            | ImageEffect::ResizeRegion { width, height, .. } => {
-                size = [*width, *height];
-            }
-            ImageEffect::RowDeform { spec } => {
-                size = spec
-                    .output_size(size)
-                    .map_err(|e| Error::Io(e.to_string()))?
-            }
-            ImageEffect::Rotate { degrees } if matches!(*degrees, 90 | 270) => size.swap(0, 1),
-            ImageEffect::CelConvert { spec } => size = spec.output_size(size),
             _ => (),
         }
         crysirror_image::rgba_len(size[0], size[1]).map_err(|e| Error::Io(e.to_string()))?;
@@ -328,69 +227,7 @@ fn effect_scratch_bytes(input: [u32; 2], effects: &[ImageEffect]) -> Result<usiz
     let peak = effect_peak_bytes(input, effects)?;
     let mut size = input;
     let mut columns = 0usize;
-    let mut retained_metadata = 0usize;
     for effect in effects {
-        if let ImageEffect::RadialRgbBrushes{spec}=effect {
-            retained_metadata=retained_metadata.checked_add(spec.scratch_bytes().map_err(|e|Error::Io(e.to_string()))?+spec.positions.len()*std::mem::size_of::<[i32;2]>()).ok_or(Error::Limit("radial RGB brush scratch budget"))?;
-        }
-        if let ImageEffect::PackedPairBatch{spec}=effect {
-            retained_metadata=retained_metadata.checked_add(spec.operations.len()*std::mem::size_of::<crysirror_image::packed_pair_blend::PackedPairBlend>()).ok_or(Error::Limit("packed pair batch scratch budget"))?;
-        }
-        if let ImageEffect::RadialWavePair{spec}=effect {
-            let count=spec.radius_count().map_err(|error|Error::Io(error.to_string()))?;
-            retained_metadata=retained_metadata.checked_add(count*std::mem::size_of::<i16>()).ok_or(Error::Limit("radial wave table scratch budget"))?;
-        }
-        if let ImageEffect::StoredWordSpans{spec}=effect {
-            retained_metadata=retained_metadata.checked_add(spec.spans.len()*std::mem::size_of::<crysirror_image::stored_word_spans::StoredWordSpan>())
-                .ok_or(Error::Limit("stored word metadata scratch budget"))?;
-        }
-        if let ImageEffect::StoredGradientSpans{spec}=effect {
-            retained_metadata=retained_metadata.checked_add(spec.spans.len()*std::mem::size_of::<crysirror_image::stored_gradient_spans::StoredGradientSpan>())
-                .ok_or(Error::Limit("stored gradient metadata scratch budget"))?;
-        }
-        if let ImageEffect::ByteRaster{spec}=effect {
-            match spec {
-                crysirror_image::byte_raster::ByteRaster::FloatingPolygonFragments{spec}=>{
-                    let bytes=spec.scratch_bytes().map_err(|e|Error::Io(e.to_string()))?+spec.fragments.iter().map(|f|f.vertices.len()*std::mem::size_of::<[i32;2]>()+std::mem::size_of::<crysirror_image::integer_wipe::fragments::ImageFragment>()).sum::<usize>();
-                    retained_metadata=retained_metadata.checked_add(bytes).ok_or(Error::Limit("floating polygon scratch budget"))?;
-                }
-                crysirror_image::byte_raster::ByteRaster::AlphaBrushes{spec}=>{
-                    retained_metadata=retained_metadata.checked_add(spec.brushes.len()*std::mem::size_of::<crysirror_image::alpha_brushes::AlphaBrush>()).ok_or(Error::Limit("alpha brush metadata scratch budget"))?;
-                }
-                crysirror_image::byte_raster::ByteRaster::PackedRepeatRows{spec}=>{
-                    retained_metadata=retained_metadata.checked_add(spec.rows.len()*std::mem::size_of::<crysirror_image::packed_repeat_rows::PackedRepeatRow>()).ok_or(Error::Limit("packed repeat row metadata scratch budget"))?;
-                }
-                crysirror_image::byte_raster::ByteRaster::RowBlitBatch{spec}=>{
-                    let bytes=spec.operations.iter().map(|op|std::mem::size_of::<crysirror_image::row_blit::RowBlit>()+op.row_offsets.len()*std::mem::size_of::<i32>()+op.row_math.len()*std::mem::size_of::<crysirror_image::byte_raster::ByteRasterMath>()).sum::<usize>();
-                    retained_metadata=retained_metadata.checked_add(bytes).ok_or(Error::Limit("row blit batch metadata scratch budget"))?;
-                }
-                crysirror_image::byte_raster::ByteRaster::AxisBoxSample{spec}=>{
-                    let cross=if spec.vertical {size[0]}else{size[1]} as usize;
-                    columns=columns.max(cross*std::mem::size_of::<[u16;3]>());
-                }
-                crysirror_image::byte_raster::ByteRaster::RepeatScaleSample{..}=>{
-                    retained_metadata=retained_metadata.checked_add((size[0] as usize+size[1] as usize)*std::mem::size_of::<i64>())
-                        .ok_or(Error::Limit("repeated scale index scratch budget"))?;
-                }
-                _=>(),
-            }
-        }
-        if let ImageEffect::ScanlineAffineNearest { spec } = effect {
-            retained_metadata = retained_metadata.checked_add(spec.row_origins.len() * std::mem::size_of::<[i64; 2]>())
-                .ok_or(Error::Limit("scanline affine metadata budget"))?;
-        }
-        if let ImageEffect::CyclicCellSample { spec } = effect {
-            retained_metadata = retained_metadata.checked_add(spec.offsets.len() * std::mem::size_of::<[u16;2]>())
-                .ok_or(Error::Limit("cyclic-cell metadata budget"))?;
-        }
-        if let ImageEffect::TileReveal { spec } = effect {
-            retained_metadata=retained_metadata.checked_add(spec.thresholds.len())
-                .ok_or(Error::Limit("tile reveal metadata budget"))?;
-        }
-        if let ImageEffect::RadialAngleLookup { spec } = effect {
-            retained_metadata=retained_metadata.checked_add(spec.auxiliary_bytes())
-                .ok_or(Error::Limit("radial angle metadata budget"))?;
-        }
         if matches!(effect, ImageEffect::AffineBlend { .. }) {
             columns = columns
                 .max(crysirror_image::affine_blend::AffineBlendByte128::auxiliary_bytes(size));
@@ -399,15 +236,12 @@ fn effect_scratch_bytes(input: [u32; 2], effects: &[ImageEffect]) -> Result<usiz
             effect,
             ImageEffect::BoxBlurClamped { .. } | ImageEffect::MaskedBlur { .. }
         ) {
-            // Four u64 column sums per source column. A one-row texture
-            // needs more scratch per texel than a plane multiplier admits.
             columns = columns.max(size[0] as usize * std::mem::size_of::<[u64; 4]>());
         }
         size = effect_output_size(size, std::slice::from_ref(effect))?;
     }
     peak.checked_mul(effect_scratch_factor(effects))
         .and_then(|bytes| bytes.checked_add(columns))
-        .and_then(|bytes| bytes.checked_add(retained_metadata))
         .ok_or(Error::Limit("image effect scratch budget"))
 }
 // Intermediate expansion still consumes memory when a later operation crops
@@ -430,88 +264,22 @@ fn validate_effect_context(input: &ImageInput, effects: &[ImageEffect]) -> Resul
     let pair_op = |e: &ImageEffect| {
         matches!(
             e,
-            ImageEffect::DualTexture { .. }
-                | ImageEffect::AffineBlend { .. }
-                | ImageEffect::FixedAffineNearest { .. }
-                | ImageEffect::ScanlineAffineNearest { .. }
-                | ImageEffect::TileReveal { .. }
-                | ImageEffect::AlphaMaskPlane { .. }
-                | ImageEffect::AlphaStamps { .. }
-                | ImageEffect::CopyChannel { .. }
-                | ImageEffect::AlphaPlanePair { .. }
-                | ImageEffect::MaskFieldPair{..}
-                | ImageEffect::PackedColorMask{..}
-                | ImageEffect::RadialWavePair{..}
-                | ImageEffect::LinearMaskOffset{..}
-                | ImageEffect::PackedDualMask{..}
-                | ImageEffect::StoredMaskBlend { .. }
-                | ImageEffect::Transition { .. }
-                | ImageEffect::SineRowCopy { .. }
-                | ImageEffect::DiscCopies { .. }
-                | ImageEffect::AlphaClipRect { .. }
-                | ImageEffect::ShrinkCopy { .. }
-                | ImageEffect::OverwrapRect { .. }
-                | ImageEffect::StitchWrappedCopy { .. }
-                | ImageEffect::GlitchCopy { .. }
-                | ImageEffect::ChannelShiftBlocks { .. }
-                | ImageEffect::PackedPairBatch{..} | ImageEffect::PackedPairBlend{..}
-                | ImageEffect::MaskedPairBlend { .. }
-                | ImageEffect::IntegerRaster { .. }
-                | ImageEffect::ByteRaster { .. }
+            ImageEffect::DualTexture { .. } | ImageEffect::AffineBlend { .. }
         )
     };
     if effects.iter().skip(1).any(pair_op) || effects.first().is_some_and(pair_op) != pair {
         return Err(Error::Invalid("image input/effect context"));
     }
-    if matches!(input, ImageInput::Transition { .. })
-        && !matches!(effects.first(), Some(ImageEffect::Transition { .. }))
-    {
-        return Err(Error::Invalid("transition input context"));
+    if matches!(input, ImageInput::Transition { .. } | ImageInput::Ternary { .. }) {
+        return Err(Error::Unsupported("transition/ternary image input"));
     }
     if matches!(input, ImageInput::Raster { .. })
         && !matches!(
             effects.first(),
-            Some(
-                ImageEffect::DualTexture { .. }
-                    | ImageEffect::AffineBlend { .. }
-                    | ImageEffect::FixedAffineNearest { .. }
-                    | ImageEffect::ScanlineAffineNearest { .. }
-                    | ImageEffect::TileReveal { .. }
-                    | ImageEffect::AlphaStamps { .. }
-                    | ImageEffect::CopyChannel { .. }
-                    | ImageEffect::SineRowCopy { .. }
-                    | ImageEffect::DiscCopies { .. }
-                    | ImageEffect::AlphaClipRect { .. }
-                    | ImageEffect::ShrinkCopy { .. }
-                    | ImageEffect::OverwrapRect { .. }
-                | ImageEffect::StitchWrappedCopy { .. }
-                | ImageEffect::GlitchCopy { .. }
-                | ImageEffect::ChannelShiftBlocks { .. }
-                    | ImageEffect::IntegerRaster { .. }
-                    | ImageEffect::ByteRaster { .. }
-            )
+            Some(ImageEffect::DualTexture { .. } | ImageEffect::AffineBlend { .. })
         )
     {
         return Err(Error::Invalid("row-copy input context"));
-    }
-    if matches!(input, ImageInput::Ternary { .. })
-        && !matches!(
-            effects.first(),
-            Some(
-                ImageEffect::PackedPairBatch{..} | ImageEffect::PackedPairBlend{..}
-                    | ImageEffect::MaskedPairBlend { .. }
-                    | ImageEffect::MaskFieldPair{..}
-                | ImageEffect::PackedColorMask{..}
-                    | ImageEffect::RadialWavePair{..}
-                | ImageEffect::LinearMaskOffset{..}
-                | ImageEffect::PackedDualMask{..}
-                    | ImageEffect::AlphaMaskPlane { .. }
-                    | ImageEffect::StoredMaskBlend { .. }
-                    | ImageEffect::AlphaPlanePair { .. }
-            )
-        )
-    {
-        return Err(Error::Invalid("ternary image input context"));
     }
     Ok(())
 }
@@ -526,32 +294,16 @@ fn process_input(
 ) -> anyhow::Result<ImageSurface> {
     let load_input =
         |input: &ImageInput| load_inner(owner, input, storage, decoders, cancel, encoded_memory);
-    let (mut image, other, mask) = match input {
-        ImageInput::Transition { from, to, mask } => (
-            load_input(&ImageInput::Resource(from.clone()))?,
-            Some(load_input(&ImageInput::Resource(to.clone()))?),
-            mask.as_ref()
-                .map(|r| load_input(&ImageInput::Resource(r.clone())))
-                .transpose()?,
-        ),
+    let (mut image, other) = match input {
         ImageInput::Raster {
             destination,
             source,
-        } => (load_input(&destination)?, Some(load_input(&source)?), None),
-        ImageInput::Ternary {
-            destination,
-            first,
-            second,
-        } => (
-            load_input(&destination)?,
-            Some(load_input(&first)?),
-            Some(load_input(&second)?),
-        ),
-        input => (load_input(&input)?, None, None),
+        } => (load_input(destination)?, Some(load_input(source)?)),
+        input => (load_input(input)?, None),
     };
     for effect in effects {
         cancel.check()?;
-        image = if let ImageEffect::DualTexture { spec } = &effect {
+        image = if let ImageEffect::DualTexture { spec } = effect {
             spec.apply(
                 &image,
                 other
@@ -559,7 +311,7 @@ fn process_input(
                     .ok_or_else(|| anyhow::anyhow!("dual texture source absent"))?,
                 &|| cancel.check(),
             )?
-        } else if let ImageEffect::AffineBlend { spec } = &effect {
+        } else if let ImageEffect::AffineBlend { spec } = effect {
             spec.apply(
                 &image,
                 other
@@ -567,150 +319,8 @@ fn process_input(
                     .ok_or_else(|| anyhow::anyhow!("affine blend source absent"))?,
                 &|| cancel.check(),
             )?
-        } else if let ImageEffect::FixedAffineNearest { spec } = &effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("fixed affine source absent"))?,&||cancel.check())?
-        } else if let ImageEffect::ScanlineAffineNearest { spec } = &effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("scanline affine source absent"))?,&||cancel.check())?
-        } else if let ImageEffect::TileReveal { spec } = &effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("tile reveal source absent"))?,&||cancel.check())?
-        } else if let ImageEffect::CopyChannel { source_channel, destination_channels, invert } = &effect {
-            image.copy_channel(
-                other.as_ref().ok_or_else(|| anyhow::anyhow!("stored channel source absent"))?,
-                *source_channel, *destination_channels, *invert, &|| cancel.check(),
-            )?
-        } else if let ImageEffect::AlphaStamps { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("alpha stamp source absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::ByteRaster { spec } = &effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("byte raster source absent"))?,&||cancel.check())?
-        } else if let ImageEffect::IntegerRaster { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("integer raster source absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::AlphaMaskPlane { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("alpha baseline absent"))?,
-                mask.as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("alpha mask absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::AlphaPlanePair { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("first channel plane absent"))?,
-                mask.as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("second channel plane absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::MaskFieldPair{spec}=&effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("mask-field second image absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("mask-field image absent"))?,&||cancel.check())?
-        } else if let ImageEffect::PackedColorMask{spec}=&effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("colour-mask source absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("colour-mask plane absent"))?,&||cancel.check())?
-        } else if let ImageEffect::RadialWavePair{spec}=&effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("radial wave first image absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("radial wave second image absent"))?,&||cancel.check())?
-        } else if let ImageEffect::LinearMaskOffset{spec}=&effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("linear mask first input absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("linear mask second input absent"))?,&||cancel.check())?
-        } else if let ImageEffect::PackedDualMask{spec}=&effect {
-            spec.apply(&image,other.as_ref().ok_or_else(||anyhow::anyhow!("dual-mask source absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("dual-mask plane absent"))?,&||cancel.check())?
-        } else if let ImageEffect::StoredMaskBlend { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("stored mask source absent"))?,
-                mask.as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("stored mask resource absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::PackedPairBatch {spec}=&effect {
-            spec.apply(&image,
-                other.as_ref().ok_or_else(||anyhow::anyhow!("packed pair batch first input absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("packed pair batch second input absent"))?,
-                &||cancel.check())?
-        } else if let ImageEffect::PackedPairBlend {spec}=&effect {
-            spec.apply(&image,
-                other.as_ref().ok_or_else(||anyhow::anyhow!("packed pair first input absent"))?,
-                mask.as_ref().ok_or_else(||anyhow::anyhow!("packed pair second input absent"))?,
-                &||cancel.check())?
-        } else if let ImageEffect::MaskedPairBlend { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("masked pair first input absent"))?,
-                mask.as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("masked pair second input absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::AlphaClipRect { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("alpha clip source absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::ShrinkCopy { spec } = &effect {
-            cancel.check()?;
-            spec.apply(&image, other.as_ref().ok_or_else(|| anyhow::anyhow!("shrinkCopy source absent"))?)?
-        } else if let ImageEffect::ChannelShiftBlocks { spec } = &effect {
-            cancel.check()?;
-            spec.apply(&image, other.as_ref().ok_or_else(|| anyhow::anyhow!("channel shift source absent"))?)?
-        } else if let ImageEffect::GlitchCopy { spec } = &effect {
-            cancel.check()?;
-            spec.apply(&image, other.as_ref().ok_or_else(|| anyhow::anyhow!("glitchCopy source absent"))?)?
-        } else if let ImageEffect::StitchWrappedCopy { spec } = &effect {
-            cancel.check()?;
-            spec.apply(&image, other.as_ref().ok_or_else(|| anyhow::anyhow!("stitchWrappedCopy source absent"))?)?
-        } else if let ImageEffect::OverwrapRect { spec } = &effect {
-            cancel.check()?;
-            spec.apply(&image, other.as_ref().ok_or_else(|| anyhow::anyhow!("overwrapRect source absent"))?)?
-        } else if let ImageEffect::DiscCopies { spec } = &effect {
-            spec.apply(
-                &image,
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("disc copy source absent"))?,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::SineRowCopy { spec } = &effect {
-            image.sine_copy_from(
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("row-copy source absent"))?,
-                spec,
-                &|| cancel.check(),
-            )?
-        } else if let ImageEffect::Transition { spec } = &effect {
-            image.transition_to(
-                other
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("transition source absent"))?,
-                mask.as_ref(),
-                spec,
-                &|| cancel.check(),
-            )?
         } else {
-            image.apply_effect_cancellable(&effect, &|| cancel.check())?
+            image.apply_effect_cancellable(effect, &|| cancel.check())?
         };
     }
     Ok(image)
@@ -762,14 +372,8 @@ pub(crate) fn input_size(
     }
 
     let size = match input {
-        ImageInput::ParticlePlane { size, sprites } => {
-            let scratch = crysirror_image::particle::working_bytes(owner, sprites)
-                .map_err(|e| Error::Io(e.to_string()))?;
-            *bytes = bytes
-                .checked_add(scratch)
-                .filter(|v| *v <= 256 * 1024 * 1024)
-                .ok_or(Error::Limit("particle image worker byte budget"))?;
-            *size
+        ImageInput::ParticlePlane { .. } => {
+            return Err(Error::Unsupported("particle plane image input"));
         }
         ImageInput::PyramidLevel { pyramid, level } => {
             pyramid.validate(owner)?;
@@ -783,23 +387,8 @@ pub(crate) fn input_size(
                 .ok_or(Error::Limit("image pyramid graph byte budget"))?;
             plane.size
         }
-
-        ImageInput::FieldWarp { source, size, spec } => {
-            let field_bytes = spec.validate(owner, *size)?;
-            if matches!(
-                source.as_ref(),
-                ImageInput::Raster { .. }
-                    | ImageInput::Ternary { .. }
-                    | ImageInput::Transition { .. }
-            ) {
-                return Err(Error::Invalid("unprocessed vector source context"));
-            }
-            input_size(owner, source, depth + 1, nodes, bytes)?;
-            *bytes = bytes
-                .checked_add(field_bytes)
-                .filter(|n| *n <= 256 * 1024 * 1024)
-                .ok_or(Error::Limit("vector field graph byte budget"))?;
-            *size
+        ImageInput::FieldWarp { .. } => {
+            return Err(Error::Unsupported("vector field warp image input"));
         }
         ImageInput::Process { input, effects } => {
             let effects = parse_effect_chain(effects)?;
@@ -836,90 +425,8 @@ pub(crate) fn input_size(
                 .ok_or(Error::Limit("image composition byte budget"))?;
             *size
         }
-        ImageInput::Composite { base, layers } => {
-            let size = input_size(owner, base, depth + 1, nodes, bytes)?;
-            //Repeated layers over one immutable resident resource share its
-            //pixels; they are separate graph nodes but not separate bytes.
-            let mut resident = std::collections::BTreeSet::new();
-            for layer in layers {
-                if let ImageCompositeMath::IntegerStored {
-                    destination_format,
-                    source_format,
-                    mode,
-                    parameter,
-                } = layer.math
-                {
-                    if layer.opacity != 255
-                        || destination_format > 3
-                        || source_format > 3
-                        || !matches!(mode,0..=9|0x20..=0x27|0x40|0x41|0x80|0xc0|0xc1|0xf0|0xff)
-                        || !(0..=256).contains(&parameter)
-                    {
-                        return Err(Error::Invalid("stored-byte composite mode/format/opacity"));
-                    }
-                }
-                if let ImageCompositeMath::Normalized(state) = layer.math {
-                    state.validate()?;
-                    if layer.opacity != 255 {
-                        return Err(Error::Invalid("normalized blend requires opacity255"));
-                    }
-                }
-                if matches!(layer.math, ImageCompositeMath::MaskSeparate256 | ImageCompositeMath::MaskIncrement256) && layer.opacity != 255
-                {
-                    return Err(Error::Invalid("mask_separate256 requires opacity255"));
-                }
-                if let ImageCompositeMath::MaskPiecewise256 { weight } = layer.math {
-                    if weight > 256 || layer.opacity != 255 {
-                        return Err(Error::Invalid("piecewise mask weight/opacity"));
-                    }
-                }
-                if layer.source[2] < 0
-                    || layer.source[3] < 0
-                    || layer
-                        .source
-                        .iter()
-                        .chain(&layer.destination)
-                        .any(|v| v.unsigned_abs() > 1_000_000)
-                {
-                    return Err(Error::Invalid("image composite coordinates"));
-                }
-                if layer.clip.is_some_and(|clip| {
-                    clip[2] < 0 || clip[3] < 0 || clip.iter().any(|v| v.unsigned_abs() > 1_000_000)
-                }) {
-                    return Err(Error::Invalid("image composite clip"));
-                }
-                if matches!(
-                    layer.input.as_ref(),
-                    ImageInput::Raster { .. }
-                        | ImageInput::Transition { .. }
-                        | ImageInput::Ternary { .. }
-                ) {
-                    return Err(Error::Invalid("composite pair-effect input"));
-                }
-                if let ImageInput::Resource(r) = layer.input.as_ref() {
-                    let key = std::sync::Arc::as_ptr(r) as *const () as usize;
-                    if !resident.insert(key) {
-                        *nodes += 1;
-                        if *nodes > 1024 {
-                            return Err(Error::Limit("image composition graph"));
-                        }
-                        if r.client() != owner {
-                            return Err(Error::Invalid("foreign image resource"));
-                        }
-                        continue;
-                    }
-                }
-                input_size(owner, &layer.input, depth + 1, nodes, bytes)?;
-            }
-            if matches!(
-                base.as_ref(),
-                ImageInput::Raster { .. }
-                    | ImageInput::Transition { .. }
-                    | ImageInput::Ternary { .. }
-            ) {
-                return Err(Error::Invalid("composite pair-effect base"));
-            }
-            size
+        ImageInput::Composite { .. } => {
+            return Err(Error::Unsupported("composite image input"));
         }
         ImageInput::Asset { path, size, .. } => {
             crysirror_core::path::VfsPath::new(crysirror_core::path::Mount::Asset, path)?;
@@ -1031,8 +538,8 @@ fn load_inner(
 ) -> anyhow::Result<ImageSurface> {
     cancel.check()?;
     match input {
-        ImageInput::ParticlePlane { size, sprites } => {
-            crysirror_image::particle::plane(owner, *size, sprites, &|| cancel.check())
+        ImageInput::ParticlePlane { .. } => {
+            anyhow::bail!("particle plane image input is not enabled")
         }
         ImageInput::PyramidLevel { pyramid, level } => {
             pyramid.validate(owner)?;
@@ -1046,10 +553,8 @@ fn load_inner(
                 rgba: plane.pixels.to_vec(),
             })
         }
-        ImageInput::FieldWarp { source, size, spec } => {
-            spec.validate(owner, *size)?;
-            let source = load_inner(owner, source, storage, decoders, cancel, encoded_memory)?;
-            crysirror_image::vector_field::warp(&source, *size, spec, &|| cancel.check())
+        ImageInput::FieldWarp { .. } => {
+            anyhow::bail!("vector field warp image input is not enabled")
         }
         ImageInput::Process { input, effects } => {
             let effects = parse_effect_chain(effects)?;
@@ -1081,133 +586,8 @@ fn load_inner(
             );
             Ok(image)
         }
-        ImageInput::Composite { base, layers } => {
-            use crysirror_image::bitmap::{BitmapRect, BlitOptions, PixelMath};
-            let mut image = load_inner(owner, base, storage, decoders, cancel, encoded_memory)?;
-            for layer in layers {
-                cancel.check()?;
-                let (mut rect, mut destination) = (layer.source, layer.destination);
-                if let Some([x, y, width, height]) = layer.clip {
-                    let left = destination[0].max(x);
-                    let top = destination[1].max(y);
-                    let right = (destination[0] + rect[2]).min(x + width);
-                    let bottom = (destination[1] + rect[3]).min(y + height);
-                    if right <= left || bottom <= top {
-                        continue;
-                    }
-                    rect[0] += left - destination[0];
-                    rect[1] += top - destination[1];
-                    rect[2] = right - left;
-                    rect[3] = bottom - top;
-                    destination = [left, top];
-                }
-                let source = load_inner(
-                    owner,
-                    &layer.input,
-                    storage,
-                    decoders,
-                    cancel,
-                    encoded_memory,
-                )?;
-                if let ImageCompositeMath::IntegerStored {
-                    destination_format,
-                    source_format,
-                    mode,
-                    parameter,
-                } = layer.math
-                {
-                    crysirror_image::integer_raster::region::blit_stored_region(
-                        &mut image,
-                        destination_format,
-                        &source,
-                        source_format,
-                        rect,
-                        destination,
-                        mode,
-                        parameter,
-                        &|| {
-                            cancel.check()?;
-                            Ok(())
-                        },
-                    )?;
-                    continue;
-                }
-                if let ImageCompositeMath::Normalized(state) = layer.math {
-                    image.blend_fixed_factors(
-                        &source,
-                        BitmapRect::new(rect[0], rect[1], rect[2] as u32, rect[3] as u32),
-                        destination,
-                        state,
-                        &|| {
-                            cancel.check()?;
-                            Ok(())
-                        },
-                    )?;
-                    continue;
-                }
-                let mode = match layer.math {
-                    ImageCompositeMath::Normalized(_) => unreachable!("normalized handled above"),
-                    ImageCompositeMath::IntegerStored { .. } => {
-                        unreachable!("stored-byte blend handled above")
-                    }
-                    ImageCompositeMath::Copy => PixelMath::Copy,
-                    ImageCompositeMath::CopyRgb => PixelMath::CopyRgb,
-                    ImageCompositeMath::CopyAlpha => PixelMath::CopyAlpha,
-                    ImageCompositeMath::MaskSeparate256 => PixelMath::MaskSeparate256,
-                    ImageCompositeMath::MaskIncrement256 => PixelMath::MaskIncrement256,
-                    ImageCompositeMath::OpaqueScalar256 => PixelMath::OpaqueScalar256,
-                    ImageCompositeMath::MaskScalar256 => PixelMath::MaskScalar256,
-                    ImageCompositeMath::MaskHoldAlphaScalar256 => PixelMath::MaskHoldAlphaScalar256,
-                    ImageCompositeMath::MaskPiecewise256 { weight } => {
-                        PixelMath::MaskPiecewise256 { weight }
-                    }
-                    ImageCompositeMath::Ps { blend, hold_alpha } => {
-                        use crysirror_core::image_processing::PsBlend as C;
-                        use crysirror_image::bitmap::PsBlend as I;
-                        let blend = match blend {
-                            C::Normal => I::Normal,
-                            C::Overlay => I::Overlay,
-                            C::HardLight => I::HardLight,
-                            C::SoftLight => I::SoftLight,
-                            C::ColorDodge => I::ColorDodge,
-                            C::ColorBurn => I::ColorBurn,
-                            C::Lighten => I::Lighten,
-                            C::Darken => I::Darken,
-                            C::Additive => I::Additive,
-                            C::Subtractive => I::Subtractive,
-                            C::Multiplicative => I::Multiplicative,
-                            C::Screen => I::Screen,
-                            C::ColorDodge5 => I::ColorDodge5,
-                            C::Difference => I::Difference,
-                            C::Difference5 => I::Difference5,
-                            C::Exclusion => I::Exclusion,
-                        };
-                        PixelMath::Ps { blend, hold_alpha }
-                    }
-                    ImageCompositeMath::OpaqueOnAlphaScalar256 => PixelMath::OpaqueOnAlphaScalar256,
-                    ImageCompositeMath::AlphaOnAlphaScalar256 => PixelMath::AlphaOnAlphaScalar256,
-                    ImageCompositeMath::MatchClear => PixelMath::MatchClear,
-                    ImageCompositeMath::MatchKeep => PixelMath::MatchKeep,
-                };
-                // A bounded row is the cancellation granularity; no worker owns
-                // native VM state and publication occurs only after all rows.
-                for row in 0..rect[3] {
-                    if row % 32 == 0 {
-                        cancel.check()?;
-                    }
-                    image.blit(
-                        &source,
-                        BlitOptions {
-                            source_rect: BitmapRect::new(rect[0], rect[1] + row, rect[2] as u32, 1),
-                            destination: [destination[0], destination[1] + row],
-                            opacity: layer.opacity,
-                            mode,
-                            color_key: None,
-                        },
-                    )?;
-                }
-            }
-            Ok(image)
+        ImageInput::Composite { .. } => {
+            anyhow::bail!("composite image input is not enabled")
         }
         ImageInput::Solid { size, color } => ImageSurface::filled(size[0], size[1], *color),
         ImageInput::Resource(r) => {
@@ -1384,56 +764,6 @@ mod budget_tests {
             memory,
         )
         .unwrap()
-    }
-    #[test]
-    fn ordered_alpha_stamps_run_as_a_scoped_asynchronous_raster_job() {
-        let memory = Arc::new(AtomicUsize::new(0));
-        let stream = Arc::new(Stream {
-            bytes: Arc::from([]),
-            reads: Arc::new(AtomicUsize::new(0)),
-            declared: None,
-        });
-        let input = ImageInput::Raster {
-            destination: Box::new(ImageInput::Solid {
-                size: [2, 1],
-                color: [10, 20, 30, 255],
-            }),
-            source: Box::new(ImageInput::Solid {
-                size: [1, 1],
-                color: [4, 5, 6, 80],
-            }),
-        };
-        let effects = serde_json::to_vec(&vec![ImageEffect::AlphaStamps {
-            spec: crysirror_image::alpha_stamps::AlphaStamps {
-                clear: Some(0),
-                preserve_opaque: true,
-                stamps: vec![crysirror_image::alpha_stamps::AlphaStamp {
-                    source: [0, 0, 1, 1],
-                    position: [0, 0],
-                }],
-            },
-        }])
-        .unwrap();
-        let mut job = begin(
-            ClientId(7),
-            input,
-            Arc::from(effects),
-            Arc::new(Storage(stream)),
-            DecoderRegistry::default(),
-            TaskPool::new("alpha-stamp-test", 1, 8).unwrap(),
-            memory.clone(),
-        )
-        .unwrap();
-        let result = wait(&mut job);
-        let ImageProcessState::Ready(image) = &result else {
-            panic!("{result:?}");
-        };
-        assert_eq!(image.client(), ClientId(7));
-        assert_eq!(image.size(), [2, 1]);
-        assert_eq!(&*image.rgba(), &[10, 20, 30, 80, 10, 20, 30, 0]);
-        drop(result);
-        drop(job);
-        assert_eq!(memory.load(Ordering::Acquire), 0);
     }
     #[test]
     fn asset_reserves_actual_encoded_bytes_without_flat_128_mib_penalty() {

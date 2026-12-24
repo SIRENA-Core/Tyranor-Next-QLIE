@@ -5,10 +5,7 @@
 //! presentation times. The crate never opens a window, GPU or audio device;
 //! renderers upload frames as textures and audio is handed to the mixer.
 #![forbid(unsafe_code)]
-pub mod amv;
 pub mod avi;
-pub mod cmv;
-pub mod mgv;
 pub mod imoavi;
 pub mod isobmff;
 pub mod mpeg;
@@ -17,7 +14,6 @@ pub mod omv;
 pub mod asf;
 pub mod theora;
 pub mod webm;
-pub mod flv;
 mod i420;
 use anyhow::{Context, Result, bail, ensure};
 use std::io::{Cursor, Read, Seek, SeekFrom};
@@ -33,18 +29,12 @@ pub enum Container {
     Mpeg,
     Asf,
     Mp4,
-    /// KiriKiri AlphaMovie (AJPM): JPEG-like intra/delta frames with alpha.
-    Amv,
-    /// Video-for-Windows RIFF/AVI with Cinepak video (AVG32 movies).
+    /// Video-for-Windows RIFF/AVI with Cinepak or WMV3 video.
     Avi,
     /// IMOAVI100: indexed Motion-JPEG/raw pictures with native redirects.
     ImoAvi,
-    /// Purple Software CMV3/5/6/7/8/9 movie container.
-    Cmv,
     /// WebM (Matroska) with a VP8 video track.
     WebM,
-    /// Flash Video (FLV v1, Sorenson Spark video).
-    Flv,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -94,20 +84,11 @@ pub fn sniff(bytes: &[u8]) -> Result<Container> {
     if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) && bytes[..bytes.len().min(64)].windows(4).any(|w| w == b"webm") {
         return Ok(Container::WebM);
     }
-    if bytes.starts_with(b"FLV") {
-        return Ok(Container::Flv);
-    }
     if isobmff::is_mp4(bytes) {
         return Ok(Container::Mp4);
     }
-    if matches!(bytes.get(..4), Some(b"CMV3" | b"CMV5" | b"CMV6" | b"CMV7" | b"CMV8" | b"CMV9")) {
-        return Ok(Container::Cmv);
-    }
     if bytes.starts_with(b"OggS") {
         return Ok(Container::Ogg);
-    }
-    if bytes.starts_with(b"AJPM") {
-        return Ok(Container::Amv);
     }
     if avi::is_avi(bytes) {
         return Ok(Container::Avi);
@@ -136,7 +117,6 @@ pub fn open(bytes: Vec<u8>) -> Result<Box<dyn VideoStream>> {
         Container::Mpeg => Box::new(MpegStream::new(bytes)?),
         Container::Asf => Box::new(AsfStream::new(bytes)?),
         Container::Mp4 => Box::new(isobmff::Mp4Stream::new(Cursor::new(bytes))?),
-        Container::Amv => Box::new(AmvStream::new(bytes)?),
         Container::Avi => {
             let wmv3 = avi::stream::Movie::open(Cursor::new(bytes.as_slice()))
                 .is_ok_and(|movie| movie.codec().ok() == Some("wmv3"));
@@ -144,87 +124,8 @@ pub fn open(bytes: Vec<u8>) -> Result<Box<dyn VideoStream>> {
             else { Box::new(avi::AviStream::new(bytes)?) }
         }
         Container::ImoAvi => Box::new(imoavi::Movie::new(Cursor::new(bytes))?),
-        Container::Cmv => Box::new(cmv::Movie::new(Cursor::new(bytes))?),
-        Container::Flv => Box::new(flv::FlvStream::new(Cursor::new(bytes), || false)?),
         Container::WebM => Box::new(webm::WebmStream::new(bytes)?),
     })
-}
-
-/// AlphaMovie (AJPM) through the adopted amv_decoder: packets are decoded in
-/// file order onto the previous frame (delta frames), timed by index at the
-/// header's frame duration. Frames carry the movie's own alpha.
-struct AmvStream {
-    bytes: std::sync::Arc<[u8]>,
-    file: amv_decoder::AmvFile<Cursor<std::sync::Arc<[u8]>>>,
-    decoder: amv_decoder::AmvDecoder,
-    info: VideoInfo,
-    index: u64,
-    frame_ms: f64,
-}
-impl AmvStream {
-    fn new(bytes: Vec<u8>) -> Result<Self> {
-        let bytes: std::sync::Arc<[u8]> = bytes.into();
-        let (file, decoder) = Self::open(&bytes)?;
-        let h = &file.header;
-        ensure!(
-            (1..=8192).contains(&h.width) && (1..=8192).contains(&h.height),
-            "AlphaMovie dimensions"
-        );
-        // The header's `fps_num / fps_den` is the frame *duration* in seconds
-        // (xp3-brute's AMV encoder writes 1/30 for 30 fps).
-        let fps = (h.fps_num > 0 && h.fps_den > 0).then(|| f64::from(h.fps_den) / f64::from(h.fps_num));
-        Ok(Self {
-            info: VideoInfo {
-                container: Container::Amv,
-                width: u32::from(h.width),
-                height: u32::from(h.height),
-                fps,
-            },
-            frame_ms: 1000. / fps.unwrap_or(30.),
-            bytes,
-            file,
-            decoder,
-            index: 0,
-        })
-    }
-    fn open(
-        bytes: &std::sync::Arc<[u8]>,
-    ) -> Result<(amv_decoder::AmvFile<Cursor<std::sync::Arc<[u8]>>>, amv_decoder::AmvDecoder)> {
-        let file = amv_decoder::AmvFile::from_reader(Cursor::new(bytes.clone())).context("AlphaMovie header")?;
-        let decoder = amv_decoder::AmvDecoder::new(file.header.clone(), file.mode, file.qtables.clone())?;
-        Ok((file, decoder))
-    }
-}
-impl VideoStream for AmvStream {
-    fn info(&self) -> &VideoInfo {
-        &self.info
-    }
-    fn next_frame(&mut self) -> Result<Option<Frame>> {
-        if self.index >= u64::from(self.file.header.frame_count) {
-            return Ok(None);
-        }
-        let Some(packet) = self.file.iter_frames().read_next()? else {
-            return Ok(None);
-        };
-        let frame = self.decoder.decode_packet(&packet)?;
-        ensure!(
-            frame.rgba.len() == self.info.width as usize * self.info.height as usize * 4,
-            "AlphaMovie frame size"
-        );
-        let pts_ms = (self.index as f64 * self.frame_ms).round() as u64;
-        self.index += 1;
-        Ok(Some(Frame {
-            pts_ms,
-            width: self.info.width,
-            height: self.info.height,
-            rgba: frame.rgba,
-        }))
-    }
-    fn rewind(&mut self) -> Result<()> {
-        (self.file, self.decoder) = Self::open(&self.bytes)?;
-        self.index = 0;
-        Ok(())
-    }
 }
 
 struct TheoraStream {

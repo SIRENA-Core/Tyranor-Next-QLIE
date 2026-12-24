@@ -1,15 +1,5 @@
 //! Bounded, allocation-free checksums for native resource and identifier ABIs.
 
-/// MD5 digest for legacy file/protocol compatibility. The result is raw16-byte
-/// digest data; callers choose their native textual encoding separately.
-pub fn md5_legacy(bytes: &[u8]) -> [u8; 16] {
-    use md5::{Digest, Md5};
-    let digest = Md5::digest(bytes);
-    let mut result = [0; 16];
-    result.copy_from_slice(&digest);
-    result
-}
-
 /// SHA-256 over a bounded capability reader. Callers admit blocking reads on
 /// an asset worker and retain responsibility for cancellation between jobs.
 pub fn sha256_reader(
@@ -32,7 +22,7 @@ pub fn sha256_reader(
     Ok(digest.finalize().into())
 }
 
-/// CRC-16/CCITT with polynomial0x1021, initial0, no reflection and no final XOR
+/// CRC-16/CCITT with polynomial 0x1021, initial 0, no reflection and no final XOR
 /// (also known as CRC-16/XMODEM). This is an integrity checksum, not a MAC.
 pub fn crc16_xmodem(bytes: &[u8]) -> u16 {
     let mut crc = 0u16;
@@ -48,6 +38,7 @@ pub fn crc16_xmodem(bytes: &[u8]) -> u16 {
     }
     crc
 }
+
 /// SHA-256 of an in-memory byte slice.
 pub fn sha256(bytes: &[u8]) -> [u8; 32] {
     use sha2::{Digest, Sha256};
@@ -81,6 +72,7 @@ pub fn crc16_ccitt_serial(bytes: &[u8]) -> u16 {
     }
     r.iter().fold(0u16, |acc, bit| (acc << 1) | u16::from(*bit))
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

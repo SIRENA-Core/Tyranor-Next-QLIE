@@ -1,4 +1,0 @@
-// SPDX-License-Identifier: MPL-2.0
-// vfx_render.wgsl fs_additive
-#define LITE_VFX_ADDITIVE
-#include "lite_vfx_fragment.cgh"

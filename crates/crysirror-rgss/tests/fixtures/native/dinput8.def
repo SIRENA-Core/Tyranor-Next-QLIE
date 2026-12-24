@@ -1,5 +1,0 @@
-LIBRARY dinput8.dll
-EXPORTS
-  DirectInput8Create@20
-  GetdfDIJoystick@0
-  DllGetClassObject@12

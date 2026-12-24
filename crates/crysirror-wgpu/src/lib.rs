@@ -8,38 +8,17 @@ mod clip_sampling;
 mod frame_history;
 pub mod geometry;
 mod glyph_run;
-mod hardware_rt;
-pub mod lights;
-pub mod particles;
-pub mod pbr;
-pub mod probes;
-mod nd_title_glow;
-mod nd_title_transfer;
-mod program;
 mod profile;
 mod projected_mesh;
 mod stored_blend;
 mod coverage;
 mod pipeline;
 pub use pipeline::PreparationPending;
-mod puppet;
-mod puppet_backdrop;
-mod ray_geometry;
-mod raytrace;
-mod ray_lite;
-pub mod rt_capabilities;
-mod rt_pbr;
 mod sampling;
 pub mod text;
 mod transition;
 mod render_targets;
-mod layer_program;
 mod rgba_stencil;
-pub mod vfx_gpu;
-pub mod vfx_render;
-pub mod vfx_reduced;
-pub mod heat_displacement;
-pub mod vsm;
 use anyhow::{ensure, Context, Result};
 pub use crysirror_core::graphics::{GraphicsCapabilities, RenderingPath};
 use crysirror_core::service::MeshFrameHistoryProvider;
@@ -208,35 +187,13 @@ pub fn save_pipeline_cache(gpu: &Gpu) {
         let _ = std::fs::remove_file(&tmp);
     }
 }
-// The only unsafe operation in this renderer is the upstream experimental-API
-// consent token. It never bypasses shader/AS validation or introduces pointers.
-#[allow(unsafe_code)]
-fn experimental_ray_query_token() -> wgpu::ExperimentalFeatures {
-    // SAFETY: explicit hardware-RT selection opts into wgpu's experimental
-    // ray-query contract. Only advertised features and validated bounds are
-    // requested; all AS construction/query calls use wgpu's checked APIs.
-    unsafe { wgpu::ExperimentalFeatures::enabled() }
-}
 impl Gpu {
     pub fn capabilities(&self) -> GraphicsCapabilities {
         GraphicsCapabilities {
             raster: true,
-            // Compute profile, or the lite fragment profile where compute
-            // storage is absent (ray_lite.rs).
-            compute_raytrace: (self
-                .adapter
-                .get_downlevel_capabilities()
-                .flags
-                .contains(wgpu::DownlevelFlags::COMPUTE_SHADERS)
-                && self.device.limits().max_storage_buffers_per_shader_stage >= 1
-                && self.device.limits().max_storage_textures_per_shader_stage >= 1
-                && !ray_lite::preferred(self))
-                || ray_lite::supported(self),
-            hardware_raytrace: rt_capabilities::report(&self.adapter, Some(&self.device)).enabled,
+            compute_raytrace: false,
+            hardware_raytrace: false,
         }
-    }
-    pub fn hardware_rt_report(&self) -> rt_capabilities::HardwareRtReport {
-        rt_capabilities::report(&self.adapter, Some(&self.device))
     }
     pub async fn request(
         instance: &wgpu::Instance,
@@ -244,82 +201,33 @@ impl Gpu {
     ) -> Result<Self> {
         Self::request_for(instance, surface, RenderingPath::Raster).await
     }
-    /// Negotiate the explicitly requested path across compatible adapters. RT
-    /// features are never enabled as a side effect of a raster/compute request.
     pub async fn request_for(
         instance: &wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
         path: RenderingPath,
     ) -> Result<Self> {
-        let adapter = if path == RenderingPath::HardwareRaytrace {
-            let all = instance.enumerate_adapters(wgpu::Backends::all()).await;
-            let mut diagnostics = Vec::new();
-            let mut candidates = Vec::new();
-            for adapter in all {
-                let report = rt_capabilities::report(&adapter, None);
-                let compatible = surface.is_none_or(|s| adapter.is_surface_supported(s));
-                diagnostics.push(format!(
-                    "{} [{}]: {}",
-                    report.adapter_name,
-                    report.backend,
-                    if !compatible {
-                        "surface incompatible"
-                    } else {
-                        report.reason.as_deref().unwrap_or("available")
-                    }
-                ));
-                if report.available && compatible {
-                    candidates.push(adapter);
-                }
-            }
-            candidates.sort_by_key(|a| match a.get_info().device_type {
-                wgpu::DeviceType::DiscreteGpu => 0,
-                wgpu::DeviceType::IntegratedGpu => 1,
-                wgpu::DeviceType::VirtualGpu => 2,
-                _ => 3,
-            });
-            candidates.into_iter().next().with_context(|| {
-                format!(
-                    "hardware ray tracing unavailable; {}",
-                    diagnostics.join("; ")
-                )
-            })?
-        } else {
-            instance
-                .request_adapter(&wgpu::RequestAdapterOptions {
-                    apply_limit_buckets: false,
-                    power_preference: wgpu::PowerPreference::HighPerformance,
-                    compatible_surface: surface,
-                    force_fallback_adapter: false,
-                })
-                .await
-                .context("no suitable GPU adapter")?
-        };
-        let rt = path == RenderingPath::HardwareRaytrace;
-        let limits = if rt {
-            rt_capabilities::negotiate_limits(&adapter.limits())?
-        } else {
-            wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
-        };
+        ensure!(
+            path == RenderingPath::Raster,
+            "only Raster rendering path is enabled in QLIE build"
+        );
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                apply_limit_buckets: false,
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: surface,
+                force_fallback_adapter: false,
+            })
+            .await
+            .context("no suitable GPU adapter")?;
+        let limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("CrySirror"),
                 required_features: profile::features(&adapter)
                     | (adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC)
-                    | (adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
-                    // Filterable R32Float frame copies for program draws.
-                    | (adapter.features() & wgpu::Features::FLOAT32_FILTERABLE)
-                    | if rt {
-                        wgpu::Features::EXPERIMENTAL_RAY_QUERY
-                    } else {
-                        wgpu::Features::empty()
-                    },
+                    | (adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES),
                 required_limits: limits,
-                experimental_features: if rt {
-                    experimental_ray_query_token()
-                } else {
-                    wgpu::ExperimentalFeatures::disabled()
-                },
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 ..Default::default()
             })
             .await?;
@@ -402,8 +310,6 @@ struct Draw {
     capture_after: bool,
     /// (mask texture key, tone-curve texture key) when a layer filter applies.
     filter: Option<(String, String)>,
-    /// This frame's layer program draw (`layer_program`).
-    program: Option<usize>,
     /// A depth-tested mesh program draw into the frame: whether it writes.
     depth: Option<bool>,
 }
@@ -529,7 +435,7 @@ struct DrawPipelines {
     stored_pipeline: wgpu::RenderPipeline,
     stored_hw_pipelines: [wgpu::RenderPipeline; stored_blend::HW_RAW_COUNT],
     mesh_pipeline: wgpu::RenderPipeline,
-    ray_composite_pipeline: wgpu::RenderPipeline,
+    replace_pipeline: wgpu::RenderPipeline,
     coverage_layout: wgpu::BindGroupLayout,
     filter_layout: wgpu::BindGroupLayout,
     texture_layout: wgpu::BindGroupLayout,
@@ -542,15 +448,11 @@ pub const DEFAULT_TEXTURE_BUDGET: u64 = 256 * 1024 * 1024;
 
 pub struct Renderer {
     draw_pipelines: Arc<DrawPipelines>,
-    programs: layer_program::Programs,
-    /// Consecutive-frame capture (movies): temporal history carries over from
-    /// the previous capture, so only the first capture accumulates warm-up passes.
     movie_capture: bool,
     movie_warmed: bool,
     coverage_planes:BTreeMap<u32,coverage::Plane>,
     blend_origin: [f32;2],
     presentation_scale: crysirror_core::service::PresentationScale,
-    histories: Arc<frame_history::Provider>,
     profiler: crysirror_tasks::profile::Profiler,
     profile_frame: u64,
     gpu_timings: profile::GpuTimings,
@@ -609,15 +511,8 @@ pub struct Renderer {
     /// The frame's layer depth buffer for depth-tested mesh programs.
     layer_depth: Option<Depth>,
     path: RenderingPath,
-    raytracer: Option<raytrace::RayTracer>,
-    ray_lite: Option<ray_lite::RayLite>,
-    hardware_rt: Option<hardware_rt::HardwareRt>,
-    /// Physically based path (ADR 0010); created on first use.
-    pbr: Option<pbr::PbrRenderer>,
     transitions: transition::Transitions,
     transition: Option<crysirror_scene::layer::TransitionFrame>,
-    /// Puppet layer targets and pipelines (ADR 0029).
-    puppets: puppet::PuppetRenderer,
 }
 impl Renderer {
     /// Raises or lowers the admissible GPU texture bytes.
@@ -1092,9 +987,9 @@ impl DrawPipelines {
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
         });
-        let ray_composite_pipeline = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let replace_pipeline = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             cache: gpu.pipeline_cache.as_ref(),
-            label: Some("replace raytraced color"),
+            label: Some("replace bitmap color"),
             layout: Some(&quad_layout),
             vertex: wgpu::VertexState {
                 module: &quad_shader,
@@ -1124,7 +1019,7 @@ impl DrawPipelines {
         Self {
             camera_layout, texture_layout, filter_layout, coverage_layout,
             quad_shader: quad_shader.clone(), quad_pipelines, filtered_pipelines, rgba_add_pipeline, rgba_subtract_pipeline,
-            mesh_pipeline, ray_composite_pipeline, stored_pipeline, stored_hw_pipelines, coverage_white,
+            mesh_pipeline, replace_pipeline, stored_pipeline, stored_hw_pipelines, coverage_white,
             _coverage_white_texture: coverage_white_texture,
         }
     }
@@ -1166,21 +1061,16 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let puppets =
-puppet::PuppetRenderer::new(d, gpu.pipeline_cache.as_ref(), &draw_pipelines.texture_layout, wgpu::TextureFormat::Rgba8UnormSrgb, puppet::premultiplied_format(&gpu.adapter));
         Self {
             movie_capture: false,
             movie_warmed: false,
             presentation_scale:Default::default(),
             blend_origin: [0.;2],
-            histories: frame_history::Provider::new(gpu.clone()),
             gpu_timings: profile::GpuTimings::new(&gpu),
             profile_intermediate_stages: false,
             profiler: Default::default(),
             profile_frame: 0,
-            puppets,
             format,
-            programs: layer_program::Programs::new(d, &draw_pipelines.texture_layout),
             compositor: None,
             snapshot_plain_images: std::collections::HashMap::new(),
             snapshot_rasterizations: 0,
@@ -1219,10 +1109,6 @@ draw_pipelines,
             depth: None,
             layer_depth: None,
             path: RenderingPath::Raster,
-            raytracer: None,
-            ray_lite: None,
-            hardware_rt: None,
-            pbr: None,
             transitions: transition::Transitions::new(
                 &gpu.device,
                 gpu.pipeline_cache.as_ref(),
@@ -1234,10 +1120,6 @@ draw_pipelines,
             transition: None,
             gpu,
         }
-    }
-    /// The PBR renderer once a PBR scene was set (statistics accessors).
-    pub fn pbr(&self) -> Option<&pbr::PbrRenderer> {
-        self.pbr.as_ref()
     }
     /// This frame's screen transition (ADR 0022); `None` presents directly.
     pub fn set_transition(
@@ -1293,54 +1175,17 @@ draw_pipelines,
             .set_mask(&self.gpu.device, &self.gpu.queue, key, w, h, &rgba);
         Ok(())
     }
-    /// Select the PBR path with an extracted scene, or the legacy path with `None`.
     pub fn set_pbr_scene(&mut self, scene: Option<crysirror_scene::view::PbrScene>) -> Result<()> {
-        let _span = self
-            .profiler
-            .span(self.profile_frame, "renderer.scene_pipelines");
-        if let Some(scene) = &scene {
-            let mut quality = scene.environment.raster_quality.unwrap_or_default();
-            if low_memory_3d() {
-                quality.samples = 1;
-                quality.shadow_map_size = quality.shadow_map_size.min(1024);
-                quality.anisotropy = quality.anisotropy.min(4);
-            }
-            let features = |format: wgpu::TextureFormat| {
-                if self.gpu.device.features().contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
-                    self.gpu.adapter.get_texture_format_features(format)
-                } else {
-                    format.guaranteed_format_features(self.gpu.device.features())
-                }
-            };
-            let color = features(pbr::HDR).flags;
-            let depth = features(pbr::DEPTH).flags;
-            quality.samples = [8, 4, 2, 1].into_iter().find(|&samples| {
-                samples <= quality.samples && color.sample_count_supported(samples)
-                    && depth.sample_count_supported(samples)
-                    && (samples == 1 || color.contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE))
-            }).unwrap_or(1);
-            if self.pbr.as_ref().is_none_or(|p| p.quality != quality) {
-                self.pbr = Some(pbr::PbrRenderer::new(self.gpu.clone(), self.format, quality)?);
-            }
-        }
-        if let Some(p) = &mut self.pbr {
-            p.set_profiler(self.profiler.clone(), self.profile_frame);
-            p.set_hardware_rt(self.path == RenderingPath::HardwareRaytrace)?;
-            p.set_scene(scene);
-        }
+        ensure!(scene.is_none(), "3D PBR rendering is not enabled in QLIE build");
         Ok(())
     }
     fn pbr_active(&self) -> bool {
-        self.pbr.as_ref().is_some_and(|p| p.active())
+        false
     }
     pub fn set_profiler(&mut self, profiler: crysirror_tasks::profile::Profiler, frame: u64) {
         self.profiler = profiler;
         self.profile_frame = frame;
-        if let Some(p) = &mut self.pbr {
-            p.set_profiler(self.profiler.clone(), frame);
-        }
     }
-    /// Also sample the GPU work that produces puppet layer textures before composition.
     pub fn set_intermediate_gpu_profiling(&mut self, enabled: bool) {
         self.profile_intermediate_stages = enabled;
     }
@@ -1349,60 +1194,23 @@ draw_pipelines,
     }
     pub fn profile_report(&mut self) -> Result<serde_json::Value> {
         self.gpu_timings.poll(&self.gpu)?;
-        let mut atlases = BTreeSet::new();
-        for primitive in &self.engine_frame {
-            if let Some(puppet) = &primitive.puppet {
-                atlases.extend(puppet.textures.iter().map(|asset| (primitive.owner, asset.as_str())));
-            }
-        }
-        let mut puppets = self.puppets.resource_counts();
-        puppets["referenced_sources"] = atlases.len().into();
-        puppets["output_textures"] = self.textures.keys().filter(|key| key.starts_with("puppet:")).count().into();
         Ok(
-            serde_json::json!({"timings":self.profiler.snapshot(),"cpu_trace":self.profiler.chrome_trace(),"gpu_timestamps_enabled":self.gpu_timings.enabled(),"gpu_samples_pending":self.gpu_timings.pending(),"gpu_samples_dropped":self.gpu_timings.dropped,"gpu_samples_failed":self.gpu_timings.failures,"snapshot_rasterizations":self.snapshot_rasterizations,"frame_history":self.histories.stats(),"puppets":puppets}),
+            serde_json::json!({"timings":self.profiler.snapshot(),"cpu_trace":self.profiler.chrome_trace(),"gpu_timestamps_enabled":self.gpu_timings.enabled(),"gpu_samples_pending":self.gpu_timings.pending(),"gpu_samples_dropped":self.gpu_timings.dropped,"gpu_samples_failed":self.gpu_timings.failures,"snapshot_rasterizations":self.snapshot_rasterizations}),
         )
     }
-    /// Explicit capture/shutdown completion; interactive frames use profile_report.
     pub fn profile_report_offline(&mut self) -> Result<serde_json::Value> {
         self.gpu_timings.finish_offline(&self.gpu)?;
         self.profile_report()
     }
     pub fn hardware_rt_stats(&self) -> Option<serde_json::Value> {
-        if self.pbr_active() {
-            return self.pbr.as_ref()?.hardware_rt_stats();
-        }
-        let stats = self.hardware_rt.as_ref()?.stats();
-        Some(
-            serde_json::json!({"builds_encoded":stats.builds_encoded,"primary_dispatches":stats.primary_dispatches,"shadow_dispatches":stats.shadow_dispatches,"triangles":stats.triangles,"blas_builds_encoded":stats.blas_builds_encoded,"tlas_builds_encoded":stats.tlas_builds_encoded,"resident_blas":stats.resident_blas,"instances":stats.instances,"cpu_geometry_hits":stats.cpu_geometry_hits,"cpu_geometry_misses":stats.cpu_geometry_misses}),
-        )
+        None
     }
     pub fn set_rendering_path(&mut self, path: RenderingPath) -> Result<()> {
-        self.gpu.capabilities().require(path).map_err(|e| {
-            anyhow::anyhow!(
-                "{e}; {}",
-                self.gpu.hardware_rt_report().reason.unwrap_or_default()
-            )
-        })?;
-        if let Some(p) = &mut self.pbr {
-            p.set_hardware_rt(path == RenderingPath::HardwareRaytrace)?;
-        }
-        if path == RenderingPath::ComputeRaytrace && self.raytracer.is_none() && self.ray_lite.is_none() {
-            if ray_lite::preferred(&self.gpu) {
-                self.ray_lite = Some(ray_lite::RayLite::new(&self.gpu));
-            } else {
-                self.raytracer = Some(raytrace::RayTracer::new(&self.gpu));
-            }
-        }
+        ensure!(
+            path == RenderingPath::Raster,
+            "only Raster rendering path is enabled in QLIE build"
+        );
         self.path = path;
-        Ok(())
-    }
-    /// Trace `ComputeRaytrace` scenes through the lite fragment profile even
-    /// where compute is available: previews the console profile on desktop
-    /// (it is chosen automatically on GPUs without compute storage).
-    pub fn use_lite_rays(&mut self) -> Result<()> {
-        ensure!(ray_lite::supported(&self.gpu), "GPU cannot run the lite ray profile");
-        self.raytracer = None;
-        self.ray_lite = Some(ray_lite::RayLite::new(&self.gpu));
         Ok(())
     }
     pub fn set_scene3d(&mut self, scene: Option<&Scene3d>) -> Result<()> {
@@ -1427,16 +1235,9 @@ draw_pipelines,
         self.scene3d = scene.cloned();
         Ok(())
     }
-    /// Install before VM boot; capabilities contain logical layer IDs only.
     pub fn mesh_frame_history_provider(&self) -> Arc<dyn MeshFrameHistoryProvider> {
-        #[cfg(not(target_arch = "wasm32"))]
-        { self.histories.clone() }
-        #[cfg(target_arch = "wasm32")]
-        { Arc::new(frame_history::BrowserHistory) }
+        Arc::new(frame_history::UnsupportedHistory)
     }
-    /// Advance mesh feedback and isolated subtree input snapshots once per
-    /// logical frame, also offscreen. No final framebuffer readback is needed.
-    /// Queue submissions establish dependencies without a CPU readback fence.
     pub fn advance_frame_histories(
         &mut self,
         assets: &mut Assets,
@@ -1444,19 +1245,9 @@ draw_pipelines,
         canvas: [u32; 2],
     ) -> Result<()> {
         let composites = frame.iter().any(|p| p.composite.is_some());
-        if !self.histories.active() && !composites {
+        if !composites {
             return Ok(());
         }
-        let frame = if composites {
-            frame
-        } else {
-            frame
-                .into_iter()
-                .filter(|p| {
-                    p.puppet.is_some() && self.histories.registered(ClientId(p.owner), p.id)
-                })
-                .collect()
-        };
         let previous = std::mem::take(&mut self.engine_frame);
         let result = self.set_engine_frame(frame).and_then(|()| {
             self.prepare_composites(assets, canvas)?;
@@ -1476,7 +1267,7 @@ draw_pipelines,
                 ensure!(allocation.owner == p.owner && allocation.generation != 0, "render target owner/generation");
             }
             ensure!(p.output.is_none() || !stored_blend::uses_stored(p), "stored-byte routed blending requires target-scoped destination capture");
-            ensure!(p.output.is_none() || (p.coverage == crysirror_scene::layer::coverage::Operation::None && p.composite.is_none() && matches!(p.paint, Paint::Solid {..} | Paint::Image {..} | Paint::Text {..} | Paint::GlyphRun {..} | Paint::ProjectedMesh {..} | Paint::Mesh {..})), "unsupported routed composition payload");
+            ensure!(p.output.is_none() || (p.coverage == crysirror_scene::layer::coverage::Operation::None && p.composite.is_none() && matches!(p.paint, Paint::Solid {..} | Paint::Image {..} | Paint::Text {..} | Paint::GlyphRun {..} | Paint::ProjectedMesh {..})), "unsupported routed composition payload");
             if let Some(filter) = p.filter.as_ref().filter(|filter| {
                 cfg!(target_os = "vita")
                     && (filter.stencil.is_some()
@@ -1829,12 +1620,6 @@ draw_pipelines,
         );
         Ok(())
     }
-    fn puppet_size(p: &Primitive) -> [u32; 2] {
-        [
-            p.size[0].clamp(1, puppet::MAX_TARGET),
-            p.size[1].clamp(1, puppet::MAX_TARGET),
-        ]
-    }
     /// An empty sRGB texture the GPU renders into (puppet layers).
     fn render_texture(&mut self, key: String, size: [u32; 2]) -> Result<()> {
         let bytes = u64::from(size[0]) * u64::from(size[1]) * 4;
@@ -1983,74 +1768,10 @@ draw_pipelines,
                 [node.z, 0],
             ));
         }
-        // Dynamic puppet frames use the same mesh renderer as rig-driven frames.
-        // Their source layer keeps its retained transform/opacity/order and does
-        // not need a fictional rig asset merely to publish a worker result.
-        for primitive in &mut frame {
-            if primitive.puppet.is_some() && !matches!(primitive.paint, Paint::Puppet { .. } | Paint::Mesh { .. }) {
-                primitive.paint = Paint::Puppet {
-                    asset: String::new(),
-                    tint: [255; 4],
-                };
-            }
-        }
         frame.sort_by(crysirror_scene::layer::compare_primitives);
         // Retained runs remain logical engine state; only extraction expands
         // them to independent reusable glyph resources and transformed quads.
         let frame = self.expand_glyph_runs(frame, assets)?;
-        // Freeze all old pictures before any new layer is drawn, including
-        // mutual/cross-layer references. Duplicate extraction of one immutable
-        // declaration does not advance history a second time.
-        let mut history_render = std::collections::BTreeMap::new();
-        let mut history_dependencies = BTreeMap::new();
-        for p in &frame {
-            if self.histories.registered(ClientId(p.owner), p.id) {
-                if let Some(mesh) = &p.puppet {
-                    let size = Self::puppet_size(p);
-                    let key = format!("puppet:{}:{}:{}x{}", p.owner, p.id, size[0], size[1]);
-                    if !self.textures.contains_key(&key) {
-                        self.render_texture(key.clone(), size)?;
-                    }
-                    let dependencies = mesh
-                        .textures
-                        .iter()
-                        .map(|t| {
-                            if crysirror_core::service::frame_history_layer(t).is_some() {
-                                Ok(t.clone())
-                            } else {
-                                Self::image_key(assets, p.owner, t)
-                            }
-                        })
-                        .collect::<Result<Vec<_>>>()?;
-                    let needed = self.histories.begin(
-                        p.owner,
-                        p.id,
-                        size,
-                        mesh,
-                        &self.textures[&key].texture,
-                        &dependencies,
-                    )?;
-                    history_dependencies.insert((p.owner, p.id), dependencies);
-                    history_render.insert((p.owner, p.id), needed);
-                }
-            }
-        }
-        let mut sources = BTreeSet::new();
-        for p in &frame {
-            if history_render.get(&(p.owner, p.id)) == Some(&false) {
-                continue;
-            }
-            if let Some(mesh) = &p.puppet {
-                for texture in &mesh.textures {
-                    if let Some(layer) = crysirror_core::service::frame_history_layer(texture) {
-                        sources.insert((p.owner, layer));
-                    }
-                }
-            }
-        }
-        for (owner, layer) in sources {
-            self.histories.freeze(owner, layer)?;
-        }
         let text = |p: &Primitive| -> Option<TextRun> {
             if let Paint::Text {
                 text,
@@ -2100,10 +1821,6 @@ draw_pipelines,
                 }
                 Paint::Text { .. } => assets.text.for_client(crysirror_core::state::ClientId(p.owner)).key(&text(p).expect("text paint")),
                 Paint::GlyphRun { .. } => glyph_run::key(assets, p.owner, &p.paint),
-                Paint::Puppet { .. } | Paint::Mesh { .. } => {
-                    let [w, h] = Self::puppet_size(p);
-                    Ok(format!("puppet:{}:{}:{w}x{h}", p.owner, p.id))
-                }
             }})
             .collect::<Result<Vec<_>>>()?;
         // Layer filters: mask / tone-curve textures (white and identity by default).
@@ -2171,37 +1888,6 @@ draw_pipelines,
                 }
             }
         }
-        let mut puppet_textures: Vec<Vec<String>> = Vec::new();
-        for p in &frame {
-            let names = match (&p.paint, &p.puppet) {
-                (Paint::Puppet { .. } | Paint::Mesh { .. }, Some(f)) => f
-                    .textures
-                    .iter()
-                    .map(|t| match crysirror_core::service::frame_history_layer(t) {
-                        Some(id) => {
-                            ensure!(
-                                self.histories.registered(ClientId(p.owner), id),
-                                "unreserved GPU frame history"
-                            );
-                            Ok(format!("history:{}:{id}", p.owner))
-                        }
-                        // A mesh may sample what the last Paint::Backdrop captured.
-                        None if t == BACKDROP_KEY => Ok(BACKDROP_KEY.to_string()),
-                        None => Self::image_key(assets, p.owner, t),
-                    })
-                    .collect::<Result<Vec<_>>>()?,
-                _ => Vec::new(),
-            };
-            used.extend(names.iter().cloned());
-            puppet_textures.push(names);
-        }
-        self.puppets.retain(
-            &keys
-                .iter()
-                .filter(|k| k.starts_with("puppet:"))
-                .cloned()
-                .collect(),
-        );
         for (m, c) in filter_keys.iter().flatten() {
             used.insert(m.clone());
             used.insert(c.clone());
@@ -2258,11 +1944,10 @@ draw_pipelines,
                 if !self.textures.contains_key(&key) { pending_targets.insert(key); }
             }
         }
-        self.programs.frame.clear();
         let mut coverage_active=BTreeMap::new();
         let mut running_opaque = initial_opaque;
-        for (((p, key), fkeys), tex_keys) in
-            frame.iter().zip(keys).zip(filter_keys).zip(puppet_textures)
+        for ((p, key), fkeys) in
+            frame.iter().zip(keys).zip(filter_keys)
         {
             use crysirror_scene::layer::coverage::Operation as C;
             let draw_canvas = p.output.as_ref().map_or(canvas, |t| t.spec.size);
@@ -2274,7 +1959,7 @@ draw_pipelines,
             let active=coverage_active.entry(p.owner).or_insert(false);
             let consume=match p.coverage {C::None=>*active && p.output.is_none(),C::Write=>{*active=true;false},C::Reset{value}=>{*active=value!=255;false}};
             if let C::Reset{..}=p.coverage {
-                draws.push(Draw{rgba_contribution:false,output:None,feedback_source:None,owner:p.owner,coverage:p.coverage,key:"solid:white".into(),range:0..0,clip:None,blend:Blend::Normal,opaque_stored_overwrite:false,use_raw:false,capture_after:false,filter:None,program:None,depth:None});
+                draws.push(Draw{rgba_contribution:false,output:None,feedback_source:None,owner:p.owner,coverage:p.coverage,key:"solid:white".into(),range:0..0,clip:None,blend:Blend::Normal,opaque_stored_overwrite:false,use_raw:false,capture_after:false,filter:None,depth:None});
                 continue;
             }
             if matches!(p.paint,Paint::ProjectedMesh{..}) {
@@ -2305,10 +1990,6 @@ draw_pipelines,
             }
             if p.coverage != C::Write && !stored_blend::preserves_opaque_frame_alpha(p.blend) {
                 running_opaque = false;
-            }
-            // The capture exists from the first frame a Backdrop layer has drawn.
-            if tex_keys.iter().any(|key| (key == BACKDROP_KEY || backdrop_mips::is_key(key)) && !self.textures.contains_key(key)) {
-                continue;
             }
             if fkeys.as_ref().is_some_and(|(a, b)| {
                 !self.textures.contains_key(a) || !self.textures.contains_key(b)
@@ -2351,103 +2032,6 @@ draw_pipelines,
                     if !self.ensure_sampled_image(assets, p.owner, asset, &key, p.sampling)? {
                         if let Some((key,_,_)) = &output { pending_targets.insert(key.clone()); }
                         continue;
-                    }
-                    *tint
-                }
-                Paint::Puppet { tint, .. } | Paint::Mesh { tint, .. } => {
-                    let size = Self::puppet_size(p);
-                    if !self.textures.contains_key(&key) {
-                        self.render_texture(key.clone(), size)?;
-                    }
-                    let mut ready = true;
-                    if let Some(f) = &p.puppet {
-                        for (t, k) in f.textures.iter().zip(&tex_keys) {
-                            if let Some(id) = crysirror_core::service::frame_history_layer(t) {
-                                let texture = self.histories.history(p.owner, id)?;
-                                let view = texture.create_view(&Default::default());
-                                let bind =
-                                    self.gpu
-                                        .device
-                                        .create_bind_group(&wgpu::BindGroupDescriptor {
-                                            label: Some("frame history binding"),
-                                            layout: &self.draw_pipelines.texture_layout,
-                                            entries: &[
-                                                wgpu::BindGroupEntry {
-                                                    binding: 0,
-                                                    resource: wgpu::BindingResource::TextureView(
-                                                        &view,
-                                                    ),
-                                                },
-                                                wgpu::BindGroupEntry {
-                                                    binding: 1,
-                                                    resource: wgpu::BindingResource::Sampler(
-                                                        &self.sampler,
-                                                    ),
-                                                },
-                                            ],
-                                        });
-                                let id = self.next_tex_id();
-                                self.textures.insert(
-                                    k.clone(),
-                                    Texture {
-                                        id,
-                                        texture,
-                                        view,
-                                        bind,
-                                        raw_bind: None,
-                                        raw_view: None,
-                                        bytes: 0,
-                                        opaque: false,
-                                    },
-                                );
-                            } else {
-                                ready &= self.ensure_image(assets, p.owner, t, k)?;
-                            }
-                        }
-                    }
-                    if !ready {
-                        continue;
-                    }
-                    let textures = &self.textures;
-                    if history_render.get(&(p.owner, p.id)) != Some(&false) {
-                        let mut encoder = self.gpu.device.create_command_encoder(
-                            &wgpu::CommandEncoderDescriptor { label: Some("puppet") },
-                        );
-                        let sample = if self.profile_intermediate_stages {
-                            self.gpu_timings.begin(&mut encoder, self.profiler.clone(), self.profile_frame, "puppet")
-                        } else {
-                            None
-                        };
-                        self.puppets.encode(
-                            &self.gpu.device,
-                            &mut encoder,
-                            &self.draw_pipelines.texture_layout,
-                            &self.sampler,
-                            &key,
-                            size,
-                            p.puppet.as_deref(),
-                            &|i| {
-                                tex_keys
-                                    .get(i as usize)
-                                    .and_then(|k| textures.get(k))
-                                    .map(|t| &t.bind)
-                            },
-                            &textures[&key].view,
-                        )?;
-                        self.gpu_timings.end(&mut encoder, sample);
-                        self.gpu.queue.submit(Some(encoder.finish()));
-                        self.gpu_timings.submitted(&self.gpu, sample);
-                        if let Some(mesh) = &p.puppet {
-                            self.histories.complete(
-                                p.owner,
-                                p.id,
-                                mesh.clone(),
-                                textures[&key].texture.clone(),
-                                history_dependencies
-                                    .remove(&(p.owner, p.id))
-                                    .unwrap_or_default(),
-                            )?;
-                        }
                     }
                     *tint
                 }
@@ -2517,24 +2101,9 @@ let mut use_raw = false;
                     v.filter = index;
                 }
             }
-            let program = match p.filter.as_ref().and_then(|f| f.program.as_ref()) {
-                Some(program) => {
-                    let mut extra_keys = Vec::new();
-                    let mut ready = true;
-                    for asset in &program.images {
-                        let k = Self::image_key(assets, p.owner, asset)?;
-                        ready &= self.ensure_image(assets, p.owner, asset, &k)?;
-                        extra_keys.push(k);
-                    }
-                    if !ready {
-                        if let Some((key,_,_)) = &output { pending_targets.insert(key.clone()); }
-                        continue;
-                    }
-                    let extra: Vec<&wgpu::TextureView> = extra_keys.iter().map(|k| &self.textures[k].view).collect();
-                    Some(self.programs.prepare(&self.gpu.device, &self.draw_pipelines, self.format, &self.sampler, program, p.blend, &self.textures[&key].view, &extra)?)
-                }
-                None => None,
-            };
+            if p.filter.as_ref().and_then(|f| f.program.as_ref()).is_some() {
+                anyhow::bail!("programmable layer filter shaders are not enabled in QLIE build");
+            }
             let opaque_stored_overwrite = !consume
                 && p.filter.is_none()
                 && p.opacity == 255
@@ -2551,7 +2120,6 @@ let mut use_raw = false;
                         && self.textures.get(&key).is_some_and(|t| t.opaque)));
             vertices.extend_from_slice(&quad);
             draws.push(Draw { depth: None,
-                program,
                 rgba_contribution:false,
                 output,
                 feedback_source: p.target.as_ref().filter(|t|p.output.as_ref()==Some(*t)).map(|t|Self::target_key(assets,t)),
@@ -2811,15 +2379,9 @@ let mut use_raw = false;
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        // Each render owns a fresh encoder and submits internally on success.
-        // Any tokens left by a prior error belong to an abandoned encoder.
-        if !self.flushing_target_writes {
-            if let Some(p) = &mut self.pbr { p.cancel_unsubmitted_vfx()?; }
-        }
         let gpu_sample =
             self.gpu_timings
                 .begin(&mut encoder, self.profiler.clone(), self.profile_frame, "frame");
-        let pbr_active = !self.flushing_target_writes && self.pbr_active();
         // Compose into a retained frame; `transitions.finish` presents it.
         if !self.flushing_target_writes { self.transitions.begin(&self.gpu.device, target.size); }
         // A target-write flush has no raw view to blend hardware modes into,
@@ -2856,60 +2418,6 @@ let mut use_raw = false;
             (target.view, target.view)
         } else {
             self.transitions.begin_views(&self.gpu.device, target.size)
-        };
-        ensure!(
-            !(pbr_active && self.path == RenderingPath::ComputeRaytrace),
-            "the PBR scene renders on the raster path only; compute ray tracing of PBR materials is not implemented"
-        );
-        let ray_texture = if !self.flushing_target_writes && self.path == RenderingPath::HardwareRaytrace && !pbr_active {
-            let scene = self
-                .scene3d
-                .as_ref()
-                .context("hardware RT requires a 3D scene")?;
-            let triangles = ray_geometry::simple(scene)?;
-            let inverse =
-                glam::Mat4::from_cols_array_2d(&geometry::camera(scene, canvas)).inverse();
-            if self.hardware_rt.is_none() {
-                self.hardware_rt = Some(hardware_rt::HardwareRt::new(&self.gpu)?);
-            }
-            Some(
-                self.hardware_rt
-                    .as_mut()
-                    .context("hardware RT missing")?
-                    .encode_primary(
-                        &self.gpu,
-                        &triangles,
-                        inverse.to_cols_array_2d(),
-                        canvas,
-                        color,
-                        &mut encoder,
-                    )?,
-            )
-        } else if let (false, RenderingPath::ComputeRaytrace, Some(lite)) = (self.flushing_target_writes, self.path, &self.ray_lite) {
-            Some(lite.encode(
-                &self.gpu,
-                self.scene3d.as_ref().context("compute raytrace requires a 3D scene")?,
-                canvas,
-                background,
-                &mut encoder,
-            )?)
-        } else if !self.flushing_target_writes && self.path == RenderingPath::ComputeRaytrace {
-            Some(
-                self.raytracer
-                    .as_ref()
-                    .context("ray tracer missing")?
-                    .encode(
-                        &self.gpu,
-                        self.scene3d
-                            .as_ref()
-                            .context("compute raytrace requires a 3D scene")?,
-                        canvas,
-                        background,
-                        &mut encoder,
-                    )?,
-            )
-        } else {
-            None
         };
         let clear_color = wgpu::Color {
             r: color[0] as f64,
@@ -2950,10 +2458,10 @@ let mut use_raw = false;
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-if let Some(buffer) = self
+            if let Some(buffer) = self
                 .mesh_buffer
                 .as_ref()
-                .filter(|_| !self.flushing_target_writes && self.path == RenderingPath::Raster && !pbr_active)
+                .filter(|_| !self.flushing_target_writes && self.path == RenderingPath::Raster)
             {
                 pass.set_viewport(vp.x, vp.y, vp.width, vp.height, 0., 1.);
                 pass.set_pipeline(&self.draw_pipelines.mesh_pipeline);
@@ -2962,30 +2470,8 @@ if let Some(buffer) = self
                 pass.draw(0..self.mesh_count, 0..1);
             }
             frame_cleared = true;
-        } else if pbr_active || ray_texture.is_some() {
-            frame_alpha_opaque = false;
-            let _clear = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                multiview_mask: None,
-                label: Some("background"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    depth_slice: None,
-                    view: frame_view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(clear_color),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-            });
-            frame_cleared = true;
         }
-        // A WorldView layer takes the World into its own target, composited
-        // in retained order below.
-        if let Some((view, size)) = &world_target {
-            let (view, size) = (view, *size);
+        if let Some((view, _size)) = &world_target {
             encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 multiview_mask: None,
                 label: Some("world view clear"),
@@ -2999,80 +2485,6 @@ if let Some(buffer) = self
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            if pbr_active {
-                let pbr = self.pbr.as_mut().unwrap();
-                pbr.photo_alpha = true;
-                let encoded = pbr.encode(assets, &mut encoder, view, pbr_raster_canvas(canvas), [0., 0., size[0] as f32, size[1] as f32]);
-                pbr.photo_alpha = false;
-                encoded?;
-            }
-        } else if pbr_active {
-            self.pbr.as_mut().unwrap().encode(
-                assets,
-                &mut encoder,
-                frame_view,
-                pbr_raster_canvas(canvas),
-                [vp.x, vp.y, vp.width, vp.height],
-            )?;
-        }
-        if let Some(texture) = ray_texture {
-            let view = texture.create_view(&Default::default());
-            let bind = self
-                .gpu
-                .device
-                .create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("raytrace composite"),
-                    layout: &self.draw_pipelines.texture_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                    ],
-                });
-            let vertices = geometry::quad(
-                crysirror_core::state::Rect {
-                    x: 0,
-                    y: 0,
-                    width: canvas[0],
-                    height: canvas[1],
-                },
-                canvas,
-                [255; 4],
-            );
-            let buffer = self
-                .gpu
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("raytrace fullscreen quad"),
-                    contents: bytemuck::cast_slice(&vertices),
-                    usage: wgpu::BufferUsages::VERTEX,
-                });
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                multiview_mask: None,
-                label: Some("raytrace composite"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    depth_slice: None,
-                    view: frame_view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-            });
-            pass.set_viewport(vp.x, vp.y, vp.width, vp.height, 0., 1.);
-            pass.set_pipeline(&self.draw_pipelines.ray_composite_pipeline);
-            pass.set_bind_group(0, &bind, &[]);
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw(0..6, 0..1);
         }
         if let Some(buffer) = self.quad_buffer.as_ref().filter(|_| has_quads) {
             use crysirror_scene::layer::coverage::Operation as C;
@@ -3427,24 +2839,7 @@ if let Some(buffer) = self
                 let pass=&mut open.as_mut().context("ordered 2D pass")?.1;
                 pass.set_scissor_rect(x, y, right - x, bottom - y);
                 let blend_index = blend_slot(draw.blend);
-                if let Some(index) = draw.program {
-                    let (pipeline, image, params, varyings) = self.programs.pipeline(index).context("layer program draw")?;
-                    pass.set_pipeline(pipeline);
-                    pass.set_bind_group(0, image, &[]);
-                    pass.set_bind_group(1, &self.programs.empty, &[]);
-                    pass.set_bind_group(2, &self.programs.empty, &[]);
-                    pass.set_bind_group(3, params, &[]);
-                    if let Some(varyings) = varyings {
-                        // The varyings buffer starts at this draw's first vertex.
-                        let stride = std::mem::size_of::<clip_sampling::LayerVertex>() as u64;
-                        pass.set_vertex_buffer(0, buffer.slice(u64::from(draw.range.start) * stride..));
-                        pass.set_vertex_buffer(1, varyings.slice(..));
-                        pass.draw(0..draw.range.len() as u32, 0..1);
-                        pass.set_vertex_buffer(0, buffer.slice(..));
-                    } else {
-                        pass.draw(draw.range.clone(), 0..1);
-                    }
-                } else {
+                {
                     if let Some(mode) = hw_raw {
                         pass.set_pipeline(&self.draw_pipelines.stored_hw_pipelines[mode as usize]);
                         pass.set_bind_group(
@@ -3521,7 +2916,7 @@ if let Some(buffer) = self
                         backdrop_dirty.reset_full();
                     }
                 } else {
-                    if !stored_blend::preserves_opaque_frame_alpha(draw.blend) || draw.program.is_some() {
+                    if !stored_blend::preserves_opaque_frame_alpha(draw.blend) {
                         frame_alpha_opaque = false;
                     }
                     if let Some(r) = draw_rect {
@@ -3576,16 +2971,6 @@ if !frame_cleared {
             if let Some((key,_,revision)) = &draw.output { self.target_write_revisions.insert(key.clone(),*revision); }
         }
         self.gpu_timings.submitted(&self.gpu, gpu_sample);
-        if !self.flushing_target_writes && self.path == RenderingPath::HardwareRaytrace && !pbr_active {
-            if let Some(rt) = &mut self.hardware_rt {
-                rt.mark_submitted();
-            }
-        }
-        if pbr_active {
-            if let Some(p) = &mut self.pbr {
-                p.after_submit()?;
-            }
-        }
         Ok(())
     }
     /// Renders through the same GPU pipelines, then maps a padded COPY_SRC readback.
@@ -3641,94 +3026,26 @@ if !frame_cleared {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        // TAA needs history: a still capture accumulates jittered frames.
-        let passes = if self.movie_capture && self.movie_warmed {
-            1
-        } else {
-            self.pbr
-                .as_ref()
-                .filter(|p| p.active())
-                .map_or(1, |p| p.warmup_frames())
-        };
-        self.movie_warmed = self.pbr.as_ref().is_some_and(|p| p.active());
-        for _ in 0..passes {
-            self.render(
-                scene,
-                assets,
-                RenderTarget {
-                    view: &view,
-                    size: [width, height],
-                },
-                canvas,
-                background,
-            )?;
-        }
+        self.render(
+            scene,
+            assets,
+            RenderTarget {
+                view: &view,
+                size: [width, height],
+            },
+            canvas,
+            background,
+        )?;
         self.read_texture(&texture, width, height)
     }
-    /// Render an isolated World view. Its color/depth and animation history are independent
-    /// of the main camera. The returned reader holds the GPU target until its worker fence.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn world_photo(
-        &self,
-        scene: crysirror_scene::view::PbrScene,
-        size: [u32; 2],
-        assets: &mut Assets,
-    ) -> Result<Arc<dyn crysirror_core::service::AssetReader>> {
-        ensure!(
-            !size.contains(&0) && u64::from(size[0]) * u64::from(size[1]) <= 1024 * 1024,
-            "World photo size"
-        );
-        ensure!(
-            size.iter()
-                .all(|&s| s <= self.gpu.device.limits().max_texture_dimension_2d),
-            "World photo exceeds device dimensions"
-        );
-        let mut photo = Self::new(self.gpu.clone(), wgpu::TextureFormat::Rgba8UnormSrgb);
-        photo.set_pbr_scene(Some(scene))?;
-        photo
-            .pbr
-            .as_mut()
-            .expect("installed photo scene")
-            .photo_alpha = true;
-        let target = self.gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("World photo"),
-            size: wgpu::Extent3d {
-                width: size[0],
-                height: size[1],
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let view = target.create_view(&Default::default());
-        let nonblocking = assets.is_nonblocking();
-        assets.set_nonblocking(false);
-        let result = photo.render(
-            &SceneState::default(),
-            assets,
-            RenderTarget { view: &view, size },
-            size,
-            [0; 4],
-        );
-        assets.set_nonblocking(nonblocking);
-        result?;
-        Ok(self.texture_readback_reader(target, size))
-    }
-    #[cfg(target_arch = "wasm32")]
     pub fn world_photo(
         &self,
         _: crysirror_scene::view::PbrScene,
         _: [u32; 2],
         _: &mut Assets,
     ) -> Result<Arc<dyn crysirror_core::service::AssetReader>> {
-        anyhow::bail!("World photo requires native GPU readback")
+        anyhow::bail!("World photo 3D PBR capture is not enabled in QLIE build")
     }
-    /// Read back an RGBA8/BGRA8 sRGB texture with COPY_SRC usage (captures;
-    /// a window surface configured with COPY_SRC for diagnostics).
     pub fn read_texture(
         &self,
         texture: &wgpu::Texture,
@@ -3737,43 +3054,4 @@ if !frame_cleared {
     ) -> Result<image::RgbaImage> {
         frame_history::read_texture(&self.gpu, texture, width, height)
     }
-}
-
-pub mod effect;
-
-
-/// Explicit opt-in for checking the console-style asset/target budgets on
-/// desktop. Traditional 2D composition, input and authored scene data stay
-/// unchanged. This does not override the console host's negotiated tier.
-pub(crate) fn low_memory_3d() -> bool {
-    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("CRYSIRROR_LOW_MEMORY_3D").is_some_and(|v| v == "1"))
-}
-
-/// Keep the presentation viewport and UI canvas unchanged. Only the private
-/// PBR attachments use this lower extent; the final resolve scales to the
-/// original viewport. Never upscale a small source.
-fn pbr_raster_canvas(canvas: [u32; 2]) -> [u32; 2] {
-    if !low_memory_3d() { return canvas; }
-    fit_raster_canvas(canvas, [1280, 720])
-}
-
-fn fit_raster_canvas(canvas: [u32;2], limit: [u32;2]) -> [u32;2] {
-    let [w,h] = canvas.map(|n| u64::from(n.max(1)));
-    let [max_w,max_h] = limit.map(u64::from);
-    if w <= max_w && h <= max_h { return canvas; }
-    if w * max_h >= h * max_w {
-        [max_w as u32, (h * max_w / w).max(1) as u32]
-    } else {
-        [(w * max_h / h).max(1) as u32, max_h as u32]
-    }
-}
-
-#[cfg(test)]
-#[test]
-fn low_memory_internal_raster_preserves_aspect_and_does_not_upscale() {
-    assert_eq!(fit_raster_canvas([1920,1080],[1280,720]),[1280,720]);
-    assert_eq!(fit_raster_canvas([1600,1200],[1280,720]),[960,720]);
-    assert_eq!(fit_raster_canvas([1080,1920],[1280,720]),[405,720]);
-    assert_eq!(fit_raster_canvas([640,480],[1280,720]),[640,480]);
 }

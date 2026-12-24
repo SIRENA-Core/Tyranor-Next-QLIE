@@ -75,7 +75,6 @@ impl Renderer {
                 capture_after: false,
                 opaque_stored_overwrite: false,
                 use_raw: false,
-                program: None,
                 filter: filter.clone(),
             });
         }

@@ -11,7 +11,6 @@ pub mod components;
 pub mod gameplay;
 pub mod input;
 pub mod input_buffer;
-pub mod input_ledger;
 pub mod input_routes;
 pub mod layer;
 pub mod legacy_mesh;
@@ -20,14 +19,10 @@ pub mod model;
 pub mod physics;
 pub mod program;
 pub mod projection;
-pub mod raycast;
 pub mod projected_mesh;
-pub mod reading_wait;
 pub mod sequence;
-pub mod strategy;
 pub mod surface_print;
 pub mod terrain;
-pub mod timeline_counter;
 pub mod ui;
 pub mod view;
 pub mod world;
@@ -111,22 +106,6 @@ impl EngineSystems {
                 if let Some(Geometry::Terrain(terrain)) = &entity.geometry {
                     if let Some(asset) = &terrain.heightmap {
                         visitor(client, asset);
-                    }
-                }
-                if let Some(system) = &entity.vfx {
-                    for emitter in &system.emitters {
-                        if let crysirror_vfx::RenderSpec::Sprite { triplanar_coverage: Some(coverage), .. } = &emitter.render {
-                            for asset in coverage.resources() { visitor(client,asset); }
-                        }
-                        match &emitter.render {
-                            crysirror_vfx::RenderSpec::Sprite { texture, .. }
-                            | crysirror_vfx::RenderSpec::Mesh { texture, .. }
-                            | crysirror_vfx::RenderSpec::Ribbon { texture, .. } => {
-                                if let Some(asset) = texture {
-                                    visitor(client, asset);
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -314,6 +293,5 @@ pub mod effect;
 
 /// Engine-clock sprite sheet sequences shared by retained UI/native adapters.
 pub mod sprite;
-pub mod sprite_samples;
 
 pub mod canvas_lens;

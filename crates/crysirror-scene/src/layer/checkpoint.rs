@@ -56,19 +56,6 @@ impl LayerSystem {
             layers.retain(|id, _| ids.contains(id));
             !layers.is_empty()
         });
-        state.puppets.retain(|owner, layers| {
-            if *owner != client {
-                return false;
-            }
-            layers.retain(|id, _| ids.contains(id));
-            !layers.is_empty()
-        });
-        state
-            .puppet_frames
-            .retain(|(owner, id), _| *owner == client && ids.contains(id));
-        state
-            .dynamic_puppets
-            .retain(|(owner, id)| *owner == client && ids.contains(id));
         if state
             .transition
             .as_ref()
@@ -141,23 +128,6 @@ impl LayerSystem {
                 .or_default()
                 .extend(owner.clone());
         }
-        if let Some(owner) = self.puppets.get_mut(&client) {
-            owner.retain(|id, _| !removed.contains(id));
-        }
-        if let Some(owner) = saved.puppets.get(&client) {
-            self.puppets
-                .entry(client)
-                .or_default()
-                .extend(owner.clone());
-        }
-        self.puppet_frames
-            .retain(|(owner, id), _| *owner != client || !removed.contains(id));
-        self.puppet_frames
-            .extend(saved.puppet_frames.iter().map(|(k, v)| (*k, v.clone())));
-        self.dynamic_puppets
-            .retain(|(owner, id)| *owner != client || !removed.contains(id));
-        self.dynamic_puppets
-            .extend(saved.dynamic_puppets.iter().copied());
         if self
             .transition
             .as_ref()

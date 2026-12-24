@@ -1,21 +1,15 @@
-use crate::apiwrapper::YuvBuffer;
 use crate::codec::{Comment, Info, LegacyTheoraInfo};
 use crate::decinfo::{SetupInfo, th_decode_headerin};
 use crate::decoder::{DecoderContext, th_decode_alloc};
-use crate::encoder::{EncoderContext, th_encode_alloc};
 use crate::error::{Result, TheoraError};
-use crate::legacy::LegacyState;
 use crate::packet::OggPacket;
 
 pub type ThInfo = Info;
 pub type ThComment = Comment;
 pub type ThSetupInfo = SetupInfo;
 pub type ThDecCtx = DecoderContext;
-pub type ThEncCtx = EncoderContext;
 pub type TheoraInfo = LegacyTheoraInfo;
 pub type TheoraComment = Comment;
-pub type TheoraState = LegacyState;
-pub type TheoraYuvBuffer = YuvBuffer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeaderStatus {
@@ -69,8 +63,4 @@ impl HeaderParser {
 
 pub fn decoder_from_headers(info: &Info, setup: &SetupInfo) -> Result<DecoderContext> {
     th_decode_alloc(info, setup)
-}
-
-pub fn encoder_from_info(info: &Info) -> Result<EncoderContext> {
-    th_encode_alloc(info)
 }

@@ -59,7 +59,6 @@ pub mod precomputed_font;
 pub mod format;
 pub mod byte_replace;
 pub mod printf32;
-pub mod printf_values;
 pub mod glyph;
 pub mod glyph_blur;
 pub mod glyph_coverage;
@@ -67,7 +66,6 @@ pub mod grid;
 pub mod width;
 pub mod bitmap_layout;
 pub mod message;
-pub mod unit_flow;
 pub mod layout;
 pub mod markup;
 pub mod raster;
@@ -76,15 +74,8 @@ mod glyph_coverage_offsets;
 mod glyph_quality;
 pub mod reveal;
 pub mod rich;
-pub mod font_face;
-pub mod sdf;
 pub mod decoration;
-pub mod pair_linebreak;
 pub mod emoji;
-pub mod arabic;
-pub mod bidi_visual;
-pub mod thai_c90;
-pub mod webfont;
 
 /// One process-wide copy of each distinct font file (by content). Outline
 /// faces borrow it as `'static` data and shaping sources share the same
@@ -240,11 +231,6 @@ impl TextSystem {
     }
     /// Load a face in a TTC/OTC collection. No font bytes are bundled by the engine.
     pub fn add_font_face(&mut self, alias: &str, bytes: Vec<u8>, face_index: u32) -> Result<()> {
-        // WOFF/WOFF2 project fonts install as their sfnt.
-        let bytes = match webfont::decode(&bytes)? {
-            Some(sfnt) => sfnt,
-            None => bytes,
-        };
         ensure!(
             !alias.is_empty()
                 && !alias.starts_with("__font/")
@@ -889,13 +875,4 @@ mod tests {
     }
 }
 
-pub mod bitmap_font;
 
-pub mod slot_color;
-
-pub mod vn_slot;
-pub mod byte_split;
-pub mod byte_groups;
-
-pub mod bitmap_raster;
-pub mod line_viewport;

@@ -33,21 +33,6 @@ fn core<T>(r: crysirror_core::Result<T>) -> Result<T> {
 pub trait VmFactory: Send + Sync {
     fn create(&self, client: ClientId, spec: &ClientSpec) -> Result<Box<dyn VmAdapter>>;
 }
-#[cfg(not(target_arch = "wasm32"))]
-struct SiglusFactory;
-#[cfg(not(target_arch = "wasm32"))]
-impl VmFactory for SiglusFactory {
-    fn create(&self, client: ClientId, spec: &ClientSpec) -> Result<Box<dyn VmAdapter>> {
-        ensure!(
-            spec.program.is_empty(),
-            "Siglus executes native bytecode; data VM program must be empty"
-        );
-        let config = serde_json::from_value(spec.config.clone()).context("native Siglus config")?;
-        Ok(Box::new(crysirror_siglus_vm::adapter::SiglusVm::new(
-            client, config,
-        )?))
-    }
-}
 struct ScriptFactory;
 impl VmFactory for ScriptFactory {
     fn create(&self, client: ClientId, spec: &ClientSpec) -> Result<Box<dyn VmAdapter>> {
@@ -73,14 +58,6 @@ impl Default for AdapterRegistry {
     }
 }
 impl AdapterRegistry {
-    /// Explicit retained capability-fixture profile. Native player hosts
-    /// register their integrated Siglus factory instead of selecting this.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn with_reference_siglus() -> Self {
-        let mut registry=Self::default();
-        registry.factories.insert("siglus".into(),Arc::new(SiglusFactory));
-        registry
-    }
     pub fn register(&mut self, name: &str, factory: Arc<dyn VmFactory>) -> Result<()> {
         ensure!(
             crate::model::identity(name) && !self.factories.contains_key(name),
@@ -248,16 +225,9 @@ impl SharedHost {
     }
     /// Grant an existing client one exact HTTP(S) origin. Only the presenting
     /// host owner can call this; HostServices deliberately has no grant method.
-    pub fn grant_http_origin(&mut self,client:ClientId,origin:&str)->crysirror_core::Result<()> {
+    pub fn grant_http_origin(&mut self,client:ClientId,_origin:&str)->crysirror_core::Result<()> {
         if !self.clients.contains(&client) {return Err(Error::NotFound);}
-        #[cfg(not(target_arch="wasm32"))]
-        {
-            let origin=crysirror_network::http::canonical_origin(origin)?;
-            self.http_origins.entry(client).or_default().insert(origin);
-            Ok(())
-        }
-        #[cfg(target_arch="wasm32")]
-        {let _=origin;Err(Error::Unsupported("authorized HTTP transport"))}
+        Err(Error::Unsupported("authorized HTTP transport"))
     }
     /// Grant a client an audio input. Only the presenting host owner can
     /// call this; HostServices has no grant method.
@@ -268,16 +238,9 @@ impl SharedHost {
     }
     /// Revoke admission of future HTTP jobs. Already admitted exclusive jobs
     /// retain their original deadline/cancellation ownership until dropped.
-    pub fn revoke_http_origin(&mut self,client:ClientId,origin:&str)->crysirror_core::Result<()> {
+    pub fn revoke_http_origin(&mut self,client:ClientId,_origin:&str)->crysirror_core::Result<()> {
         if !self.clients.contains(&client) {return Err(Error::NotFound);}
-        #[cfg(not(target_arch="wasm32"))]
-        {
-            let origin=crysirror_network::http::canonical_origin(origin)?;
-            if let Some(origins)=self.http_origins.get_mut(&client) {origins.remove(&origin);}
-            Ok(())
-        }
-        #[cfg(target_arch="wasm32")]
-        {let _=origin;Err(Error::Unsupported("authorized HTTP transport"))}
+        Err(Error::Unsupported("authorized HTTP transport"))
     }
     fn retained_images(&self) -> (bool, BTreeSet<(ClientId, String)>) {
         let mut paths = self.vfx_image_dependencies.clone();
@@ -651,8 +614,6 @@ impl HostServices for SharedHost {
         scene.environment.auto_exposure = None;
         scene.environment.bloom = 0.;
         scene.environment.reflections = None;
-        scene.vfx = None;
-        scene.vfx_visible = None;
         scene.emitters.clear();
         scene.probes.clear();
         scene.volumes.clear();
@@ -688,21 +649,10 @@ impl HostServices for SharedHost {
     }
     fn begin_pattern(
         &mut self,
-        client: ClientId,
-        request: crysirror_core::service::PatternRequest,
+        _client: ClientId,
+        _request: crysirror_core::service::PatternRequest,
     ) -> crysirror_core::Result<crysirror_core::service::PatternJob> {
-        if !self.clients.contains(&client) {
-            return Err(Error::NotFound);
-        }
-        crate::pattern_resources::Context {
-            owner: client,
-            host: self.pattern_owner.clone(),
-            tasks: self.image_tasks.clone(),
-            memory: self.image_memory.clone(),
-            storage: self.fs.storage(client)?,
-            decoders: self.decoders.clone(),
-        }
-        .begin(request)
+        Err(Error::Unsupported("pattern image"))
     }
 
     fn begin_civil_time(
@@ -738,15 +688,9 @@ impl HostServices for SharedHost {
         crate::civil_time::begin_timezone(&self.host_tasks, client)
     }
 
-    fn http_origin_allowed(&self,client:ClientId,origin:&str)->crysirror_core::Result<bool> {
+    fn http_origin_allowed(&self,client:ClientId,_origin:&str)->crysirror_core::Result<bool> {
         if !self.clients.contains(&client) {return Err(Error::NotFound);}
-        #[cfg(not(target_arch="wasm32"))]
-        {
-            let origin=crysirror_network::http::canonical_origin(origin)?;
-            Ok(self.http_origins.get(&client).is_some_and(|origins|origins.contains(&origin)))
-        }
-        #[cfg(target_arch="wasm32")]
-        {let _=origin;Ok(false)}
+        Ok(false)
     }
     fn audio_capture_available(&self, client: ClientId) -> bool {
         self.audio_capture.contains_key(&client)
@@ -759,19 +703,10 @@ impl HostServices for SharedHost {
             None => Err(Error::Unsupported("audio capture is not granted")),
         }
     }
-    fn begin_http(&mut self,client:ClientId,request:crysirror_core::service::HttpRequest)
+    fn begin_http(&mut self,client:ClientId,_request:crysirror_core::service::HttpRequest)
         ->crysirror_core::Result<Box<dyn crysirror_core::service::HttpRequestJob>> {
         if !self.clients.contains(&client) {return Err(Error::NotFound);}
-        #[cfg(not(target_arch="wasm32"))]
-        {
-            let origin=crysirror_network::http::request_origin(&request.url)?;
-            if !self.http_origins.get(&client).is_some_and(|origins|origins.contains(&origin)) {
-                return Err(Error::Unsupported("HTTP origin is not authorized"));
-            }
-            crysirror_network::http::begin(&self.host_tasks,client,&origin,request)
-        }
-        #[cfg(target_arch="wasm32")]
-        {let _=request;Err(Error::Unsupported("authorized HTTP transport"))}
+        Err(Error::Unsupported("authorized HTTP transport"))
     }
 
     fn publish_audio_loop_metadata(
@@ -1081,10 +1016,8 @@ impl HostServices for SharedHost {
             .release_preparation(client.0, ticket)
             .map_err(|e| Error::Io(format!("audio resource receipt: {e:#}")))
     }
-    fn begin_spectrum_graph(&mut self,client:ClientId,source:Option<crysirror_core::service::AudioResourceHandle>,position:u64,destination:crysirror_core::image_processing::ImageInput,spec:crysirror_core::service::SpectrumGraphSpec,state:crysirror_core::service::SpectrumGraphState)->crysirror_core::Result<crysirror_core::service::SpectrumGraphJob>{
-        if !self.clients.contains(&client){return Err(Error::NotFound);}
-        let sound=source.map(|h|self.channel_audio.resources.capture(client.0,h).map_err(|e|Error::Io(e.to_string()))).transpose()?;
-        crate::image_processing::spectrum::begin(client,sound,position,destination,spec,state,self.fs.storage(client)?,self.decoders.clone(),self.image_tasks.clone(),self.image_memory.clone())
+    fn begin_spectrum_graph(&mut self,_client:ClientId,_source:Option<crysirror_core::service::AudioResourceHandle>,_position:u64,_destination:crysirror_core::image_processing::ImageInput,_spec:crysirror_core::service::SpectrumGraphSpec,_state:crysirror_core::service::SpectrumGraphState)->crysirror_core::Result<crysirror_core::service::SpectrumGraphJob>{
+        Err(Error::Unsupported("spectrum graph"))
     }
     fn begin_audio_samples(&mut self,client:ClientId,resource:crysirror_core::service::AudioResourceHandle,request:crysirror_core::service::AudioSampleRequest)->crysirror_core::Result<Box<dyn crysirror_core::service::AudioSampleQuery>>{
         if !self.clients.contains(&client){return Err(Error::NotFound);}
@@ -1328,14 +1261,7 @@ impl HostServices for SharedHost {
                     .map(|entity|serde_json::json!({"clock_ms":self.clock_ms,
                         "transform":entity.transform,"animation":entity.animation}))))
             }
-            Q::VfxSequence {
-                entity,
-                revision,
-                completed_tick,
-                exchange_epoch,
-            } => Ok(self
-                .query_vfx_sequence(client, entity, revision, completed_tick, exchange_epoch)
-                .map_err(|e| Error::Io(e.to_string()))?),
+            Q::VfxSequence { .. } => return Err(Error::Unsupported("VFX sequence")),
             Q::LayerCrossfade(id) => serde_json::to_value(self.engine.layers.crossfade(client, id)),
             Q::LayerMotion(id) => serde_json::to_value(
                 self.engine
@@ -2073,22 +1999,11 @@ impl HostServices for SharedHost {
         }
         VfsPath::new(crysirror_core::path::Mount::Asset, &path)
     }
-    fn upload_hdr(&mut self, client: ClientId, id: u32, width: u32, height: u32, rgb: &[[f32; 3]]) -> crysirror_core::Result<VfsPath> {
+    fn upload_hdr(&mut self, client: ClientId, _id: u32, _width: u32, _height: u32, _rgb: &[[f32; 3]]) -> crysirror_core::Result<VfsPath> {
         if !self.clients.contains(&client) {
             return Err(Error::NotFound);
         }
-        if width != height.saturating_mul(2) || !(2..=4096).contains(&width) || rgb.len() != (width as usize) * (height as usize) || rgb.iter().flatten().any(|v| !v.is_finite() || *v < 0.) {
-            return Err(Error::Invalid("environment upload is not a finite 2:1 equirectangular image up to 4096 wide"));
-        }
-        let img = crysirror_asset::pbr::HdrImage { width, height, rgb: rgb.to_vec() };
-        let bytes = crysirror_asset::sky::encode_hdr(&img).map_err(|e| Error::Io(e.to_string()))?;
-        let path = format!("__crysirror/{id}-{}.hdr", blake3::hash(&bytes).to_hex());
-        if self.generated.iter().map(|(_, _, b)| b.len()).sum::<usize>() + bytes.len() > 128 * 1024 * 1024 {
-            return Err(Error::Limit("environment upload batch"));
-        }
-        self.released_models.retain(|(c, p)| !(*c == client && p == &path));
-        self.generated.push((client, path.clone(), bytes));
-        VfsPath::new(crysirror_core::path::Mount::Asset, &path)
+        Err(Error::Unsupported("HDR environment upload is not enabled in QLIE build"))
     }
     fn release_model(&mut self, client: ClientId, path: &VfsPath) -> crysirror_core::Result<()> {
         if !self.clients.contains(&client) {
@@ -2230,34 +2145,13 @@ impl HostServices for SharedHost {
     fn present_puppet_frame(
         &mut self,
         client: ClientId,
-        layer: u32,
-        data: &[u8],
+        _layer: u32,
+        _data: &[u8],
     ) -> crysirror_core::Result<()> {
         if !self.clients.contains(&client) {
             return Err(Error::NotFound);
         }
-        if data.len() > 64 * 1024 * 1024 {
-            return Err(Error::Limit("puppet frame payload"));
-        }
-        let frame: crysirror_puppet::PuppetFrame =
-            serde_json::from_slice(data).map_err(|e| Error::Io(e.to_string()))?;
-        frame.validate().map_err(|e| Error::Io(e.to_string()))?;
-        for texture in &frame.textures {
-            VfsPath::new(crysirror_core::path::Mount::Asset, texture)?;
-            if let Some(layer) = crysirror_core::service::frame_history_layer(texture) {
-                if !self
-                    .mesh_frame_history
-                    .as_ref()
-                    .is_some_and(|p| p.registered(client, layer))
-                {
-                    return Err(Error::Unsupported("unreserved mesh frame-history resource"));
-                }
-            }
-        }
-        self.engine
-            .layers
-            .set_dynamic_puppet(client.0, layer, Arc::new(frame))
-            .map_err(|e| Error::Io(e.to_string()))
+        Err(Error::Unsupported("puppet frames are not enabled in QLIE build"))
     }
     fn present_surface(
         &mut self,
@@ -2424,12 +2318,8 @@ struct Session {
     yielded: VmYield,
 }
 pub struct Runtime {
-    /// Derived CPU/GPU VFX state and worker completion, never device pointers.
-    pub vfx: crate::vfx::VfxRuntime,
     /// Bounded instrumentation; derived state, never serialized into saves.
     pub profiler: crysirror_tasks::profile::Profiler,
-    /// Persistent CPU simulation derived from saved World body/joint data.
-    pub physics: crate::physics::Physics,
     pub project: Project,
     pub host: SharedHost,
     pub assets: Assets,
@@ -2448,7 +2338,6 @@ pub struct Runtime {
     /// Serial of the transition whose generated mask is in its surface slot.
     transition_mask: Option<u64>,
     /// Loaded puppet rigs by (client, rig asset) (ADR 0029).
-    puppet_rigs: std::collections::HashMap<(u32, String), Arc<crysirror_puppet::PuppetRig>>,
     /// Active generated-model leases held by queued/presented render snapshots.
     pub(crate) model_leases: crate::frame::ModelLeases,
 }
@@ -2752,8 +2641,6 @@ impl Runtime {
         let clients = sessions.iter().map(|s| s.id).collect();
         let fingerprint = project.fingerprint()?;
         Ok(Self {
-            physics: Default::default(),
-            vfx: Default::default(),
             project,
             host: SharedHost {
                 host_information: crysirror_core::service::HostInformation {
@@ -2837,7 +2724,6 @@ impl Runtime {
             videos: Default::default(),
             world_video_notices: Default::default(),
             transition_mask: None,
-            puppet_rigs: Default::default(),
             model_leases: Default::default(),
         })
     }
@@ -3189,17 +3075,7 @@ impl Runtime {
         self.prepare_text_editor()?;
         let consumed = {
             let _span = self.profiler.span(profile_frame, "world.physics_ui");
-            let physics = &mut self.physics;
-            let SharedHost { engine, fs, .. } = &mut self.host;
-            match engine.tick_with(delta_ms, input, self.project.canvas, |world, dt| {
-                physics.step(world, fs, dt)
-            }) {
-                Ok(consumed) => consumed,
-                Err(error) => {
-                    physics.invalidate();
-                    return Err(error);
-                }
-            }
+            self.host.engine.tick_with(delta_ms, input, self.project.canvas, |_world, _dt| Ok(()))?
         };
         self.host.clock_ms = clock;
         self.host.input_revision = input_revision;
@@ -3236,14 +3112,6 @@ impl Runtime {
             .configure_preparation(self.assets.audio_tasks(), self.audio_is_nonblocking());
         self.host.channel_audio.poll_preparations()?;
         let vm_span = self.profiler.span(profile_frame, "vm.step");
-        self.host.vfx_image_dependencies.clear();
-        self.vfx.visit_image_dependencies(&mut |client, path| {
-            if path.starts_with("__image_resource/") {
-                self.host
-                    .vfx_image_dependencies
-                    .insert((client, path.to_owned()));
-            }
-        });
         for s in &mut self.sessions {
             if s.yielded == VmYield::Halted || self.native_restores.active(s.id)
                 || self.host.native_restore_requests.active(s.id) {
@@ -3320,114 +3188,24 @@ impl Runtime {
                 .submit(update.client.0, update.request)?;
         }
         self.sync_videos()?;
-        self.tick_puppets(delta_ms)?;
         if render_audio {
             self.host.channel_audio.render(delta_ms)?;
         }
-        {
-            let _span = self.profiler.span(profile_frame, "vfx.poll_schedule");
-            self.vfx.update(
-                &self.host.engine.world,
-                self.host.clock_ms,
-                &self.assets.cpu_tasks(),
-            )?;
-            self.vfx.publish_screen(&mut self.host.engine.layers)?;
-            self.host.vfx_sequences = self.vfx.sequence_receipts(&self.host.engine.world)?;
-        }
-        self.host.vfx_image_dependencies.clear();
-        self.vfx.visit_image_dependencies(&mut |client, path| {
-            if path.starts_with("__image_resource/") {
-                self.host
-                    .vfx_image_dependencies
-                    .insert((client, path.to_owned()));
-            }
-        });
         core(self.host.collect_retired_images())?;
         self.host.engine.layers.commit_frame_order()?;
         core(self.host.scene.advance_frame())?;
         Ok(())
     }
-    /// Loads a puppet rig from the client's assets (cached).
-    pub fn puppet_rig(
-        &mut self,
-        client: ClientId,
-        asset: &str,
-    ) -> Result<Arc<crysirror_puppet::PuppetRig>> {
-        let key = (client.0, asset.to_owned());
-        if let Some(r) = self.puppet_rigs.get(&key) {
-            return Ok(r.clone());
-        }
-        let bytes = self.assets.read_for(client, asset)?;
-        let rig = Arc::new(
-            crysirror_puppet::PuppetRig::from_json(&bytes)
-                .with_context(|| format!("puppet rig {asset}"))?,
-        );
-        self.puppet_rigs.insert(key, rig.clone());
-        Ok(rig)
-    }
-    /// Applies pending puppet commands, advances every puppet layer and
-    /// publishes its meshes (ADR 0029). Texture paths become client asset
-    /// paths relative to the rig file.
-    /// Re-synchronizes the renderer's asset storage for every client whose
-    /// provider mount landed since the last tick.
     fn drain_asset_mounts(&mut self) -> Result<()> {
         let pending: Vec<ClientId> = self.host.pending_asset_mounts.iter().copied().collect();
         for client in pending {
             let storage = core(self.host.fs.storage(client))?;
             self.assets.refresh_storage(client, storage)?;
-            self.physics.invalidate_client(client.0);
             self.host.pending_asset_mounts.remove(&client);
         }
         Ok(())
     }
 
-    fn tick_puppets(&mut self, delta_ms: u64) -> Result<()> {
-        for (client, id, asset) in self.host.engine.layers.puppet_layers() {
-            let rig = self.puppet_rig(ClientId(client), &asset)?;
-            let slot = self
-                .host
-                .engine
-                .layers
-                .puppet_slot(client, id)
-                .context("puppet slot")?
-                .clone();
-            let mut p = match slot.state {
-                Some(s) => crysirror_puppet::Puppet::with_state(rig.clone(), s)?,
-                None => crysirror_puppet::Puppet::new(rig.clone())?,
-            };
-            for c in &slot.pending {
-                use crysirror_scene::layer::PuppetCommand as C;
-                match c {
-                    C::SetParameter {
-                        parameter,
-                        value,
-                        duration_ms,
-                    } => p.set_parameter(parameter, *value, *duration_ms),
-                    C::ReleaseParameter { parameter } => p.release_parameter(parameter),
-                    C::Play {
-                        motion,
-                        looping,
-                        weight,
-                    } => p.play(motion, *looping, *weight),
-                    C::Stop { motion } => p.stop(motion),
-                }
-                .with_context(|| format!("puppet layer {id} ({asset})"))?;
-            }
-            p.advance(delta_ms as f32)?;
-            let mut frame = p.frame();
-            let dir = asset.rsplit_once('/').map_or("", |(d, _)| d);
-            for t in &mut frame.textures {
-                if !dir.is_empty() {
-                    *t = format!("{dir}/{t}");
-                }
-            }
-            self.host
-                .engine
-                .layers
-                .set_puppet(client, id, p.state().clone(), Arc::new(frame))?;
-        }
-        Ok(())
-    }
     /// Resolve a project client name to its scoped id.
     pub fn client_id(&self, name: &str) -> Result<ClientId> {
         self.sessions
@@ -3448,7 +3226,6 @@ impl Runtime {
         core(self.host.fs.mount_provider(client, mount_point, provider))?;
         self.assets
             .refresh_storage(client, core(self.host.fs.storage(client))?)?;
-        self.physics.invalidate_client(client.0);
         Ok(())
     }
     /// Mount archive/embedded assets below existing overlays and loose files.
@@ -3465,7 +3242,6 @@ impl Runtime {
         )?;
         self.assets
             .refresh_storage(client, core(self.host.fs.storage(client))?)?;
-        self.physics.invalidate_client(client.0);
         Ok(())
     }
     /// Overlay known loose files ahead of existing mounts with zero disk probing
@@ -3478,7 +3254,6 @@ impl Runtime {
         core(self.host.fs.mount_loose_files(client, files))?;
         self.assets
             .refresh_storage(client, core(self.host.fs.storage(client))?)?;
-        self.physics.invalidate_client(client.0);
         Ok(())
     }
     pub fn all_halted(&self) -> bool {
@@ -3524,7 +3299,7 @@ impl Runtime {
             "native_restore_requests":self.host.native_restore_requests.inspect(),
             "published_images":self.host.published_images.inspect(),
             "visuals":self.host.scene.visuals().len(),"voices":self.host.scene.voices().len(),
-            "profile":self.profiler.snapshot(),"tasks":self.assets.tasks_inspect(),"channel_audio":self.host.channel_audio.mixer.stats(),"audio_nonblocking":self.audio_is_nonblocking(),"media":self.host.media.inspect(),"vfx":self.vfx.inspect(None),
+            "profile":self.profiler.snapshot(),"tasks":self.assets.tasks_inspect(),"channel_audio":self.host.channel_audio.mixer.stats(),"audio_nonblocking":self.audio_is_nonblocking(),"media":self.host.media.inspect(),"vfx":serde_json::Value::Null,
             "engine":serde_json::to_value(&self.host.engine).unwrap_or_else(|e|serde_json::json!({"unavailable":e.to_string()})),
             "adapters":self.registry.names(),"sessions":self.sessions.iter().map(|s|serde_json::json!({
                 "name":s.name,"client":s.id.0,"engine":s.vm.engine_id(),"yield":format!("{:?}",s.yielded),"native":serde_json::from_slice::<serde_json::Value>(&s.vm.diagnostics()).ok()
@@ -3572,14 +3347,6 @@ impl Runtime {
         ensure!(
             !self.host.fonts.has_resources(),
             "engine dynamic font snapshot requires resource reconstruction support"
-        );
-        ensure!(
-            !self.vfx.has_sequence_state(&self.host.engine.world),
-            "engine VFX sequence snapshot requires completed worker-state reconstruction support"
-        );
-        ensure!(
-            !self.vfx.has_screen_state(&self.host.engine.world),
-            "engine screen-sprite VFX snapshot requires producer/resource reconstruction support"
         );
         ensure!(
             !self.host.media.has_resources(),
@@ -3770,8 +3537,6 @@ impl Runtime {
         self.host.pending_input_sources=None;
         self.host.text_input.invalidate();
         self.host.input_revision = next_input_revision;
-        self.physics.invalidate();
-        self.vfx.reset(self.host.clock_ms);
         self.host.vfx_sequences.clear();
         self.host.trace.clear();
         if let Some((_, mut frame)) = self.audio_frame.take() {
@@ -3861,30 +3626,12 @@ impl Runtime {
     }
     /// PBR extraction (ADR 0010); `None` keeps the legacy raster path.
     pub fn render_pbr(&self) -> Result<Option<crysirror_scene::view::PbrScene>> {
-        let mut scene = self
-            .host
+        self.host
             .engine
             .world
-            .pbr_scene(self.project.scene3d.as_ref())?;
-        if let Some(p) = &mut scene {
-            p.vfx = Some(self.vfx.frame());
-            p.vfx_epoch = self.vfx.epoch();
-            p.vfx_visible = Some(self.vfx.visible_systems());
-        }
-        Ok(scene)
+            .pbr_scene(self.project.scene3d.as_ref())
     }
-    /// Offline-only VFX publication fence, with no additional simulation/VM tick.
     pub fn finish_vfx_offline(&mut self) -> Result<()> {
-        let _span = self
-            .profiler
-            .span(self.profiler.frame(), "vfx.offline_fence");
-        self.vfx.finish_offline(
-            &self.host.engine.world,
-            self.host.clock_ms,
-            &self.assets.cpu_tasks(),
-        )?;
-        self.vfx.publish_screen(&mut self.host.engine.layers)?;
-        self.host.vfx_sequences = self.vfx.sequence_receipts(&self.host.engine.world)?;
         Ok(())
     }
     pub fn render_scene3d(&self) -> Result<Option<crate::model::Scene3d>> {
@@ -4645,227 +4392,6 @@ mod required_engine_save_test {
     }
 }
 
-#[cfg(test)]
-fn reference_siglus(path: &Path, state: &Path) -> Runtime {
-    Runtime::with_registry(
-        Project::load(path).unwrap(),
-        path,
-        state,
-        AdapterRegistry::with_reference_siglus(),
-    ).unwrap()
-}
-
-#[cfg(test)]
-fn start_reference_siglus(rt: &mut Runtime) -> Result<()> {
-    // These fixtures reach a wait or EOF. Resolve asynchronous resources
-    // without advancing the native clock before checking either state.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    loop {
-        rt.tick(0, InputFrame::default())?;
-        if rt.sessions.iter().all(|s| s.yielded != VmYield::BudgetExhausted) {
-            return Ok(());
-        }
-        assert!(std::time::Instant::now() < deadline, "Siglus fixture startup stalled");
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
-}
-
-#[cfg(test)]
-mod siglus_native_tests {
-    use super::*;
-    #[test]
-    fn original_siglus_bytecode_calls_shared_layers_and_roundtrips_native_wait() {
-        let tmp = tempfile::tempdir().unwrap();
-        std::fs::create_dir(tmp.path().join("assets")).unwrap();
-        std::fs::write(
-            tmp.path().join("assets/scene.scn"),
-            crysirror_siglus_vm::fixture::demo_scene(),
-        )
-        .unwrap();
-        let data = serde_json::json!({"schema":2,"name":"native-siglus-fixture","content_revision":"1","canvas":[320,180],"assets":"assets","clients":[{"name":"siglus","adapter":"siglus","game":"fixture","config":{"scene":"scene.scn","format":"scn","string_codec":"plain"}}]});
-        let path = tmp.path().join("project.json");
-        std::fs::write(&path, serde_json::to_vec(&data).unwrap()).unwrap();
-        let mut rt = reference_siglus(&path, &tmp.path().join("state"));
-        assert!(rt.registry.names().contains(&"siglus"));
-        start_reference_siglus(&mut rt).unwrap();
-        let info = rt.inspect();
-        assert_eq!(
-            info["sessions"][0]["native"]["int_stack"],
-            serde_json::json!([42])
-        );
-        let frame = rt.host.engine.frame([320, 180]).unwrap();
-        assert_eq!(frame.len(), 1);
-        assert_eq!(frame[0].quad[0][0], 28.);
-        let save = rt.snapshot().unwrap();
-        rt.tick(50, InputFrame::default()).unwrap();
-        assert!(!rt.all_halted());
-        rt.tick(50, InputFrame::default()).unwrap();
-        assert!(rt.all_halted());
-        assert_eq!(
-            rt.host.engine.frame([320, 180]).unwrap()[0].quad[0][0],
-            180.
-        );
-        rt.restore(&save).unwrap();
-        assert_eq!(rt.now_ms(), 0);
-        rt.tick(99, InputFrame::default()).unwrap();
-        assert!(!rt.all_halted());
-        assert_eq!(rt.host.engine.frame([320, 180]).unwrap()[0].quad[0][0], 28.);
-        rt.tick(1, InputFrame::default()).unwrap();
-        assert!(rt.all_halted());
-        assert_eq!(
-            rt.host.engine.frame([320, 180]).unwrap()[0].quad[0][0],
-            180.
-        );
-    }
-}
-#[cfg(test)]
-mod provider_tests {
-    use super::*;
-    #[test]
-    fn siglus_reads_its_scene_through_a_mounted_provider() {
-        let tmp = tempfile::tempdir().unwrap();
-        std::fs::create_dir(tmp.path().join("assets")).unwrap();
-        let data = serde_json::json!({"schema":2,"name":"provider-siglus","content_revision":"1","canvas":[320,180],"assets":"assets","clients":[{"name":"siglus","adapter":"siglus","game":"fixture","config":{"scene":"pack/scene.scn","format":"scn","string_codec":"plain"}}]});
-        let path = tmp.path().join("project.json");
-        std::fs::write(&path, serde_json::to_vec(&data).unwrap()).unwrap();
-        let mut rt = reference_siglus(&path, &tmp.path().join("state"));
-        let id = rt.client_id("siglus").unwrap();
-        let mut m = crysirror_core::vfs::MemoryProvider::new();
-        m.insert("scene.scn", crysirror_siglus_vm::fixture::demo_scene())
-            .unwrap();
-        rt.mount_provider(id, "pack", Arc::new(m)).unwrap();
-        assert!(!tmp.path().join("assets/pack").exists());
-        start_reference_siglus(&mut rt).unwrap();
-        assert_eq!(
-            rt.inspect()["sessions"][0]["native"]["int_stack"],
-            serde_json::json!([42])
-        );
-        assert_eq!(rt.host.engine.frame([320, 180]).unwrap().len(), 1);
-        assert!(rt.client_id("nobody").is_err());
-    }
-}
-#[cfg(test)]
-mod siglus_pack_tests {
-    use super::*;
-    use crysirror_siglus_vm::{
-        fixture,
-        runtime::constants::{cd, fm},
-    };
-    fn runtime(scene: Vec<u8>, format: &str) -> (tempfile::TempDir, Runtime) {
-        let t = tempfile::tempdir().unwrap();
-        std::fs::create_dir(t.path().join("assets")).unwrap();
-        std::fs::write(t.path().join("assets/scene.bin"), scene).unwrap();
-        std::fs::write(t.path().join("assets/native.g00"), fixture::pixel_g00()).unwrap();
-        let p = serde_json::json!({"schema":2,"name":"siglus-native","content_revision":"1","canvas":[320,180],"assets":"assets","clients":[{"name":"siglus","adapter":"siglus","game":"native","config":{"scene":"scene.bin","format":format,"string_codec":"plain"}}]});
-        let path = t.path().join("project.json");
-        std::fs::write(&path, serde_json::to_vec(&p).unwrap()).unwrap();
-        let rt = reference_siglus(&path, &t.path().join("state"));
-        (t, rt)
-    }
-    #[test]
-    fn native_pck_loads_original_scene_metadata_and_g00_through_scoped_host() {
-        let (_t, mut r) = runtime(fixture::pack_scene(&fixture::image_scene()), "pck");
-        start_reference_siglus(&mut r).unwrap();
-        let frame = r.host.engine.frame([320, 180]).unwrap();
-        assert_eq!(frame.len(), 1);
-        if let crysirror_scene::layer::Paint::Image { asset, .. } = &frame[0].paint {
-            let bytes = r.assets.read_for(ClientId(1), asset).unwrap();
-            assert!(bytes.starts_with(b"\x89PNG"));
-        } else {
-            panic!("native G00 must reach common image service")
-        };
-        let save = r.snapshot().unwrap();
-        r.tick(100, InputFrame::default()).unwrap();
-        assert!(r.all_halted());
-        r.restore(&save).unwrap();
-        r.tick(1, InputFrame::default()).unwrap();
-        assert!(!r.all_halted());
-    }
-    #[test]
-    fn fresh_native_restore_rebuilds_images_without_advancing_pc_or_wait() {
-        let (tmp, mut r) = runtime(fixture::pack_scene(&fixture::image_scene()), "pck");
-        start_reference_siglus(&mut r).unwrap();
-        let expected = r.inspect()["sessions"][0]["native"].clone();
-        let save = r.snapshot().unwrap();
-        let mut fresh = reference_siglus(
-            &tmp.path().join("project.json"),
-            &tmp.path().join("fresh-state"),
-        );
-        fresh.restore(&save).unwrap();
-        assert_eq!(fresh.inspect()["sessions"][0]["native"], expected);
-        let frame = fresh.host.engine.frame(fresh.project.canvas).unwrap();
-        let crysirror_scene::layer::Paint::Image { asset, .. } = &frame[0].paint else {
-            panic!("native image expected")
-        };
-        let png = fresh
-            .assets
-            .read_for(ClientId(frame[0].owner), asset)
-            .unwrap();
-        let image = crysirror_image::decode_standard(&png).unwrap();
-        assert_eq!(image.rgba, vec![20, 200, 10, 255]);
-    }
-    #[test]
-    fn native_gosub_return_unicode_and_branch_execute_original_instruction_paths() {
-        let mut b = fixture::SceneBuilder::default();
-        b.code.push(cd::GOSUB);
-        b.i32(0);
-        b.i32(0);
-        b.string("原始 VM 🦀");
-        b.int(0);
-        b.code.push(cd::GOTO_FALSE);
-        b.i32(1);
-        b.int(-999);
-        b.labels.push(b.code.len() as i32);
-        b.int(42);
-        b.code.push(cd::RETURN);
-        b.i32(1);
-        b.i32(fm::INT);
-        b.labels.push(b.code.len() as i32);
-        b.code.push(cd::EOF);
-        let (_t, mut r) = runtime(b.finish(), "scn");
-        start_reference_siglus(&mut r).unwrap();
-        assert!(r.all_halted());
-        let d = r.inspect();
-        assert_eq!(
-            d["sessions"][0]["native"]["int_stack"],
-            serde_json::json!([42])
-        );
-        assert_eq!(
-            d["sessions"][0]["native"]["str_stack"],
-            serde_json::json!(["原始 VM 🦀"])
-        );
-    }
-    #[test]
-    fn unknown_native_opcode_never_reports_success() {
-        let mut b = fixture::SceneBuilder::default();
-        b.code.push(0xfe);
-        let (_t, mut r) = runtime(b.finish(), "scn");
-        assert!(start_reference_siglus(&mut r).is_err());
-        assert!(r.host.engine.frame([320, 180]).unwrap().is_empty());
-    }
-    #[test]
-    fn bad_native_header_rejected_without_panic() {
-        let (_t, mut r) = runtime(vec![0; 4], "pck");
-        assert!(start_reference_siglus(&mut r).is_err());
-    }
-    #[test]
-    fn independent_siglus_clients_share_layers_without_aliasing_ids() {
-        let (t, mut r) = runtime(fixture::demo_scene(), "scn");
-        let mut p = r.project.clone();
-        let mut c = p.clients[0].clone();
-        c.name = "other".into();
-        p.clients.push(c);
-        let path = t.path().join("project.json");
-        std::fs::write(&path, serde_json::to_vec(&p).unwrap()).unwrap();
-        r = reference_siglus(&path, &t.path().join("state2"));
-        start_reference_siglus(&mut r).unwrap();
-        let f = r.host.engine.frame([320, 180]).unwrap();
-        assert_eq!(f.len(), 2);
-        assert_eq!(f[0].id, f[1].id);
-        assert_ne!(f[0].owner, f[1].owner);
-    }
-}
-
 /// Image metadata handle over the same scoped storage and decoder registry the
 /// renderer uses; sizes are cached per handle.
 struct SharedImageMetadata {
@@ -4881,8 +4407,10 @@ struct SharedImageMetadata {
 type ImageFacts = ([u32; 2], bool, [u8; 32]);
 
 fn read_image_facts(
-    asset: &str, storage: &dyn crysirror_core::service::ClientStorage,
-    decoders: &crysirror_image::DecoderRegistry, cx: Option<&crysirror_resource::DecodeContext>,
+    asset: &str,
+    storage: &dyn crysirror_core::service::ClientStorage,
+    decoders: &crysirror_image::DecoderRegistry,
+    cx: Option<&crysirror_resource::DecodeContext>,
     memory: &Arc<std::sync::atomic::AtomicUsize>,
 ) -> crysirror_core::Result<ImageFacts> {
     let path = VfsPath::new(crysirror_core::path::Mount::Asset, asset)?;
@@ -4891,18 +4419,30 @@ fn read_image_facts(
         Some([w, h]) => crysirror_image::rgba_len(w, h).map_err(|e| Error::Io(e.to_string()))?,
         None => crysirror_image::MAX_DECODED_BYTES,
     };
-    let scratch = decoded_bytes.checked_mul(2).and_then(|n| n.checked_add(bytes.len()))
+    let scratch = decoded_bytes
+        .checked_mul(2)
+        .and_then(|n| n.checked_add(bytes.len()))
         .ok_or(Error::Limit("image metadata working set"))?;
     let _charge = crate::image_processing::Charge::new(memory.clone(), scratch)?;
     let source = |name: &str| storage.read(&VfsPath::new(crysirror_core::path::Mount::Asset, name)?);
-    let image = decoders.decode_with(asset, &bytes, Some(&source), cx, None)
+    let image = decoders
+        .decode_with(asset, &bytes, Some(&source), cx, None)
         .map_err(|e| Error::Io(e.to_string()))?;
-    Ok(([image.width, image.height], image.rgba.chunks_exact(4).all(|p| p[3] == 255), *blake3::hash(&bytes).as_bytes()))
+    Ok((
+        [image.width, image.height],
+        image.rgba.chunks_exact(4).all(|p| p[3] == 255),
+        *blake3::hash(&bytes).as_bytes(),
+    ))
 }
 impl SharedImageMetadata {
     fn cache_facts(&self, name: String, facts: ImageFacts) -> crysirror_core::Result<()> {
-        let mut sizes = self.sizes.lock().map_err(|_| Error::Io("image metadata lock".into()))?;
-        if sizes.len() >= 4096 { sizes.clear(); }
+        let mut sizes = self
+            .sizes
+            .lock()
+            .map_err(|_| Error::Io("image metadata lock".into()))?;
+        if sizes.len() >= 4096 {
+            sizes.clear();
+        }
         sizes.insert(name, facts);
         Ok(())
     }
@@ -4910,53 +4450,35 @@ impl SharedImageMetadata {
 impl crysirror_core::service::ImageMetadata for SharedImageMetadata {
     fn begin_region_map(
         &self,
-        path:&crysirror_core::path::VfsPath,
-        minimum:Option<[u32;2]>,
-    )->crysirror_core::Result<Box<dyn crysirror_core::region_map::RegionMapQuery>> {
-        crate::region_resources::begin(self.owner,path.clone(),minimum,self.storage.clone(),self.tasks.clone(),self.memory.clone())
+        _path: &crysirror_core::path::VfsPath,
+        _minimum: Option<[u32; 2]>,
+    ) -> crysirror_core::Result<Box<dyn crysirror_core::region_map::RegionMapQuery>> {
+        Err(Error::Unsupported("region map"))
     }
     fn begin_packed_pixels(
         &self,
-        spec: crysirror_core::image_processing::PackedImageSpec,
+        _spec: crysirror_core::image_processing::PackedImageSpec,
     ) -> crysirror_core::Result<crysirror_core::image_processing::ImageJob> {
-        crate::image_processing::begin_packed(
-            self.owner,
-            spec,
-            self.tasks.clone(),
-            self.memory.clone(),
-        )
+        Err(Error::Unsupported("packed pixels"))
     }
-
     fn begin_bitmap_text(
         &self,
-        input: crysirror_core::image_processing::ImageInput,
-        spec: crysirror_core::image_processing::BitmapTextSpec,
+        _input: crysirror_core::image_processing::ImageInput,
+        _spec: crysirror_core::image_processing::BitmapTextSpec,
     ) -> crysirror_core::Result<crysirror_core::image_processing::ImageJob> {
-        crate::image_processing::bitmap_text::begin(
-            self.owner,
-            input,
-            spec,
-            self.text.clone(),
-            self.storage.clone(),
-            self.decoders.clone(),
-            self.tasks.clone(),
-            self.memory.clone(),
-        )
+        Err(Error::Unsupported("bitmap text"))
     }
-
-    fn begin_vector_scene(&self,spec:crysirror_core::vector_scene::VectorSceneSpec)->crysirror_core::Result<crysirror_core::image_processing::ImageJob>{
-        crate::image_processing::vector_scene::begin(self.owner,spec,self.tasks.clone(),self.memory.clone())
+    fn begin_vector_scene(
+        &self,
+        _spec: crysirror_core::vector_scene::VectorSceneSpec,
+    ) -> crysirror_core::Result<crysirror_core::image_processing::ImageJob> {
+        Err(Error::Unsupported("vector scene"))
     }
     fn begin_encoded_frame(
         &self,
-        spec: crysirror_core::frame_image::EncodedFrameSpec,
+        _spec: crysirror_core::frame_image::EncodedFrameSpec,
     ) -> crysirror_core::Result<crysirror_core::image_processing::ImageJob> {
-        crate::image_processing::frame_image::begin(
-            self.owner,
-            spec,
-            self.tasks.clone(),
-            self.memory.clone(),
-        )
+        Err(Error::Unsupported("encoded frame"))
     }
     fn begin_encoded(
         &self,
@@ -5027,10 +4549,15 @@ impl crysirror_core::service::ImageMetadata for SharedImageMetadata {
     fn begin_scoped_encoding_info(
         &self,
         path: &crysirror_core::path::VfsPath,
-    ) -> crysirror_core::Result<Box<dyn crysirror_core::image_encoding::ImageEncodingInfoQuery>> {
+    ) -> crysirror_core::Result<Box<dyn crysirror_core::image_encoding::ImageEncodingInfoQuery>>
+    {
         crate::image_encoding::begin_scoped(
-            self.owner, path.clone(), self.storage.clone(), self.decoders.clone(),
-            self.tasks.clone(), self.memory.clone(),
+            self.owner,
+            path.clone(),
+            self.storage.clone(),
+            self.decoders.clone(),
+            self.tasks.clone(),
+            self.memory.clone(),
         )
     }
     fn fingerprint(&self, asset: &str) -> crysirror_core::Result<[u8; 32]> {
@@ -5042,7 +4569,6 @@ impl crysirror_core::service::ImageMetadata for SharedImageMetadata {
             .map(|v| v.2)
             .ok_or(Error::NotFound)
     }
-
     fn begin_process(
         &self,
         input: crysirror_core::image_processing::ImageInput,
@@ -5058,7 +4584,6 @@ impl crysirror_core::service::ImageMetadata for SharedImageMetadata {
             self.memory.clone(),
         )
     }
-
     fn opaque(&self, asset: &str) -> crysirror_core::Result<bool> {
         self.size(asset)?;
         self.sizes
@@ -5069,13 +4594,23 @@ impl crysirror_core::service::ImageMetadata for SharedImageMetadata {
             .ok_or(Error::NotFound)
     }
     fn prepare_metadata(&self, asset: &str) -> crysirror_core::Result<bool> {
-        if self.sizes.lock().map_err(|_| Error::Io("image metadata lock".into()))?.contains_key(asset) {
+        if self
+            .sizes
+            .lock()
+            .map_err(|_| Error::Io("image metadata lock".into()))?
+            .contains_key(asset)
+        {
             return Ok(true);
         }
-        let mut pending = self.pending_metadata.lock().map_err(|_| Error::Io("metadata task lock".into()))?;
+        let mut pending = self
+            .pending_metadata
+            .lock()
+            .map_err(|_| Error::Io("metadata task lock".into()))?;
         if let Some((_, job)) = pending.as_mut() {
             let result = job.try_take();
-            if matches!(result, Ok(None)) { return Ok(false); }
+            if matches!(result, Ok(None)) {
+                return Ok(false);
+            }
             let (name, _) = pending.take().unwrap();
             let requested = name == asset;
             match result {
@@ -5083,31 +4618,47 @@ impl crysirror_core::service::ImageMetadata for SharedImageMetadata {
                 Err(error) if requested => return Err(Error::Io(error.to_string())),
                 _ => {}
             }
-            if requested { return Ok(true); }
+            if requested {
+                return Ok(true);
+            }
         }
-        let (name, storage, decoders, memory, owner) =
-            (asset.to_owned(), self.storage.clone(), self.decoders.clone(), self.memory.clone(), self.owner);
+        let (name, storage, decoders, memory, owner) = (
+            asset.to_owned(),
+            self.storage.clone(),
+            self.decoders.clone(),
+            self.memory.clone(),
+            self.owner,
+        );
         let permit = match self.tasks.reserve() {
             Ok(permit) => permit,
             Err(error) if error.is::<crysirror_tasks::CapacityExceeded>() => return Ok(false),
             Err(error) => return Err(Error::Io(error.to_string())),
         };
-        let job = permit.spawn(move |cancel| {
-            cancel.check()?;
-            let cx = crysirror_resource::DecodeContext::new(owner).with_cancellation(cancel.clone());
-            let facts = read_image_facts(&name, &*storage, &decoders, Some(&cx), &memory)?;
-            cancel.check()?;
-            Ok(facts)
-        }).map_err(|e| Error::Io(e.to_string()))?;
+        let job = permit
+            .spawn(move |cancel| {
+                cancel.check()?;
+                let cx =
+                    crysirror_resource::DecodeContext::new(owner).with_cancellation(cancel.clone());
+                let facts = read_image_facts(&name, &*storage, &decoders, Some(&cx), &memory)?;
+                cancel.check()?;
+                Ok(facts)
+            })
+            .map_err(|e| Error::Io(e.to_string()))?;
         *pending = Some((asset.to_owned(), job));
         Ok(false)
     }
     fn size(&self, asset: &str) -> crysirror_core::Result<[u32; 2]> {
-        if let Some(facts) = self.sizes.lock().map_err(|_| Error::Io("image metadata lock".into()))?.get(asset) {
+        if let Some(facts) = self
+            .sizes
+            .lock()
+            .map_err(|_| Error::Io("image metadata lock".into()))?
+            .get(asset)
+        {
             return Ok(facts.0);
         }
-        let facts = read_image_facts(asset,&*self.storage,&self.decoders,None,&self.memory)?;
+        let facts = read_image_facts(asset, &*self.storage, &self.decoders, None, &self.memory)?;
         self.cache_facts(asset.to_owned(), facts)?;
         Ok(facts.0)
     }
 }
+

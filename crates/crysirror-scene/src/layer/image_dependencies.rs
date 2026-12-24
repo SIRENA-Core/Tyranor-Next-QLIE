@@ -46,15 +46,10 @@ impl LayerSpec {
     fn visit_paint_image_dependencies(&self,visitor:&mut dyn FnMut(&str)) {
         match &self.paint {
             Paint::CoverageWrite{paint}=>{let mut layer=self.clone();layer.paint=(**paint).clone();layer.visit_paint_image_dependencies(visitor);},
-            Paint::Image { asset, .. } | Paint::Puppet { asset, .. } => visitor(asset),
+            Paint::Image { asset, .. } => visitor(asset),
             Paint::Snapshot { layers, .. } => {
                 for layer in layers.iter() {
                     layer.visit_image_dependencies(visitor);
-                }
-            }
-            Paint::Mesh { frame, .. } => {
-                for asset in &frame.textures {
-                    visitor(asset);
                 }
             }
             Paint::ProjectedMesh { frame, .. } => {
@@ -107,11 +102,6 @@ impl LayerSystem {
                 if let Some(SubtreeTransitionEffect::Dim { rule, .. }) = &transition.effect {
                     visitor(ClientId(*client), &rule.asset);
                 }
-            }
-        }
-        for ((client, _), frame) in &self.puppet_frames {
-            for asset in &frame.textures {
-                visitor(ClientId(*client), asset);
             }
         }
         if let Some(transition) = &self.transition {

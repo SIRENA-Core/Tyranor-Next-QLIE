@@ -12,7 +12,7 @@ use crysirror_core::{
     Error,
 };
 use crysirror_tasks::{Cancellation, Task, TaskPool};
-use crysirror_video::{amv, asf, avi, cmv, flv, imoavi, mgv, isobmff, mpeg, theora, webm};
+use crysirror_video::{asf, avi, imoavi, isobmff, mpeg, theora, webm};
 use std::{
     cell::Cell,
     io::{Read, Seek, SeekFrom},
@@ -108,12 +108,6 @@ fn describe(owner: ClientId, reader: Arc<dyn AssetReader>, cancel: &Cancellation
         result.video_decoder = decoder.codec().into();
         result.has_audio = Some(decoder.has_audio());
         result.frame_ms = decoder.info().fps.map(|fps| 1000. / fps);
-    } else if flv::is_input(&mut input)? {
-        let stream = flv::FlvStream::new(input, || cancel.is_cancelled())?;
-        result.size = stream.metadata().size;
-        result.container = "flv".into();
-        result.video_decoder = "sorenson-spark".into();
-        result.has_audio = Some(stream.has_audio());
     } else if webm::is_input(&mut input)? {
         let info = webm::info(input)?;
         result.size = [info.width, info.height];
@@ -122,22 +116,6 @@ fn describe(owner: ClientId, reader: Arc<dyn AssetReader>, cancel: &Cancellation
         result.has_audio = Some(info.has_audio);
         result.duration_ms = info.duration_ms;
         result.frame_ms = info.frame_ms;
-    } else if mgv::is_input(&mut input)? {
-        let layout = mgv::Layout::read(&mut input)?;
-        result.size = layout.size;
-        result.container = "mgv".into();
-        result.video_decoder = "theora".into();
-        result.duration_ms = Some(layout.duration_ms());
-        result.frame_ms = Some(layout.frame_ms());
-        result.has_audio = Some(layout.audio.is_some());
-    } else if cmv::is_input(&mut input)? {
-        let index = cmv::Index::read(&mut input)?;
-        result.size = index.metadata.size;
-        result.container = "cmv".into();
-        result.video_decoder = "jbpd/jbpe".into();
-        result.duration_ms = index.metadata.duration_ms;
-        result.frame_ms = index.metadata.frame_ms;
-        result.has_audio = Some(index.audio.is_some());
     } else if imoavi::is_input(&mut input)? {
         let movie = imoavi::Movie::open(input, ||cancel.is_cancelled())?;
         let info = movie.info();
@@ -194,10 +172,6 @@ fn describe(owner: ClientId, reader: Arc<dyn AssetReader>, cancel: &Cancellation
         result.video_decoder = "theora".into();
         result.duration_ms = info.duration_ms;
         result.frame_ms = info.frame_ms;
-    } else if amv::is_input(&mut input)? {
-        // The AMV path has no header-only decoder-constructor hook yet.
-        // Do not promote a signature into verified codec readiness.
-        anyhow::bail!("AlphaMovie header-only decoder preparation is not implemented");
     } else {
         let info = mpeg::sequence_info(&mut input)?
             .context("unrecognized video or MPEG sequence header")?;

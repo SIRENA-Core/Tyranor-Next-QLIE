@@ -71,7 +71,7 @@ impl UiSystem {
         for primitive in primitives {
             ensure!(primitive.owner == owner, "UI snapshot owner mismatch");
             ensure!(
-                primitive.composite.is_none() && primitive.puppet.is_none(),
+                primitive.composite.is_none(),
                 "UI snapshot cannot freeze derived composite/mesh state"
             );
             let [x, y, z, w] = primitive.quad[0];

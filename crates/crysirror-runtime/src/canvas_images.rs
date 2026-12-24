@@ -327,11 +327,6 @@ fn validate_layers(layers: &[LayerSpec], pages: &mut BTreeMap<usize, usize>, dep
                 child_depth = child_depth.max(1 + height);
                 if depth + child_depth > 16 { return Err(Error::Limit("Canvas capture nesting")); }
             }
-            Paint::Mesh { frame, .. } => {
-                for asset in &frame.textures {
-                    validate_asset(asset)?;
-                }
-            }
             Paint::ProjectedMesh { frame, .. } => {
                 for part in &frame.parts {
                     if let Some(asset) = &part.texture { validate_asset(asset)?; }
@@ -342,7 +337,6 @@ fn validate_layers(layers: &[LayerSpec], pages: &mut BTreeMap<usize, usize>, dep
             }
             Paint::Backdrop { .. } => return Err(Error::Unsupported("Backdrop in a Canvas capture")),
             Paint::WorldView => return Err(Error::Unsupported("WorldView in a Canvas capture")),
-            Paint::Puppet { .. } => return Err(Error::Unsupported("live Puppet Canvas capture")),
             Paint::GlyphRun { glyphs, .. } => {
                 for glyph in glyphs {
                     if let Some(image) = &glyph.image { validate_asset(&image.asset)?; }

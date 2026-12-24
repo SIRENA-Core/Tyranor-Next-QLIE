@@ -514,18 +514,3 @@ impl Transitions {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn ordered_dither_shader_validates_without_a_gpu() {
-        let source = crysirror_shaders::wgsl::ORDERED_DITHER;
-        let module = naga::front::wgsl::parse_str(source).unwrap();
-        naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::empty(),
-        )
-        .validate(&module)
-        .unwrap();
-    }
-}

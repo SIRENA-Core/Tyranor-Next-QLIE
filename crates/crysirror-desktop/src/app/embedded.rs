@@ -23,8 +23,6 @@ pub struct Options {
     pub game: PathBuf,
     // Only the native host may inject live capabilities.
     #[serde(skip)]
-    pub provider: Option<Arc<dyn crysirror_network::RemoteStorage>>,
-    #[serde(skip)]
     pub desktop: Option<Arc<dyn crysirror_core::service::DesktopProvider>>,
     #[serde(skip)]
     pub display_backends: Option<wgpu::Backends>,
@@ -45,6 +43,9 @@ pub struct Options {
     pub unlock_gallery_logs: bool,
     #[serde(default)]
     pub overlay_pc_system_data: bool,
+    /// Explicit host-staged native `IMOSYSDATA12` SystemData.dat overlay file.
+    #[serde(default)]
+    pub pc_system_data: Option<PathBuf>,
 }
 #[derive(Clone, Serialize)]
 pub struct Status {
@@ -113,7 +114,7 @@ struct Mailbox {
     pointer: [f64; 2],
     down: u64,
     host_sources: Option<crysirror_core::service::InputSourcesFrame>,
-    host_events: Vec<crysirror_engine::input_api::GamepadEvent>,
+    host_events: Vec<crysirror_input_settings::input_api::GamepadEvent>,
     pressed: u64,
     pointer_activity: u64,
     /// Committed text and backspaces from the platform input method, consumed
@@ -150,9 +151,6 @@ pub fn probe(game: &std::path::Path) -> Result<Value> {
         );
     }
     probe_source(crate::source_path::SourcePath::local(game))
-}
-pub fn probe_provider(provider: Arc<dyn crysirror_network::RemoteStorage>) -> Result<Value> {
-    probe_source(crate::source_path::SourcePath::from_provider(provider))
 }
 fn probe_source(source: crate::source_path::SourcePath) -> Result<Value> {
     let plan = crate::detect::detect_source(&source)?;
@@ -333,7 +331,7 @@ impl Session {
     }
     /// Native desktop shell publishes checked per-device samples separately
     /// from legacy navigation. No OS handle crosses the session mailbox.
-    pub fn host_input(&self,frame:InputFrame,sources:crysirror_core::service::InputSourcesFrame,events:Vec<crysirror_engine::input_api::GamepadEvent>)->Result<()> {
+    pub fn host_input(&self,frame:InputFrame,sources:crysirror_core::service::InputSourcesFrame,events:Vec<crysirror_input_settings::input_api::GamepadEvent>)->Result<()> {
         sources.validate().map_err(|e|anyhow::anyhow!("{e}"))?;
         let mut m=self.shared.state.lock().unwrap();
         if m.paused || !m.status.attached { return Ok(()); }
@@ -479,7 +477,10 @@ fn prepare(options: &Options, shared: &Shared) -> Result<Core> {
     std::fs::create_dir_all(&options.state_dir)?;
     let state = options.state_dir.canonicalize()?;
     let apply_qlie_toggles = |value: &mut serde_json::Value| {
-        if !(options.unlock_gallery_logs || options.overlay_pc_system_data) {
+        if !(options.unlock_gallery_logs
+            || options.overlay_pc_system_data
+            || options.pc_system_data.is_some())
+        {
             return;
         }
         if let Some(clients) = value["clients"].as_array_mut() {
@@ -498,22 +499,17 @@ fn prepare(options: &Options, shared: &Shared) -> Result<Core> {
                                 serde_json::Value::Bool(true),
                             );
                         }
+                        if let Some(path) = &options.pc_system_data {
+                            if let Ok(path_value) = serde_json::to_value(path) {
+                                config.insert("pc_system_data_path".into(), path_value);
+                            }
+                        }
                     }
                 }
             }
         }
     };
-    let (mut rt, plan) = if let Some(provider) = &options.provider {
-        let dir = crate::source_path::SourcePath::from_provider(provider.clone());
-        let plan = crate::detect::detect_source(&dir)?;
-        anyhow::ensure!(!cancelled(), "native launch cancelled");
-        let mut value = plan.project.clone();
-        crate::nls::apply(&mut value, options.nls.as_deref())?;
-        apply_qlie_toggles(&mut value);
-        let project = serde_json::from_value(value)?;
-        let rt = crate::provider_runtime(&dir, project, &state, options.font.as_deref())?;
-        (rt, Some(plan))
-    } else {
+    let (mut rt, plan) = {
         let game = options.game.canonicalize().context("game source")?;
         let save_dir = match options.save_dir.as_deref() {
             Some(dir) => {
@@ -564,13 +560,6 @@ fn prepare(options: &Options, shared: &Shared) -> Result<Core> {
         rt.install_translation_override(path)
             .context("translation override")?;
     }
-    // Interactive OS services need a presenter-specific implementation. Do not
-    // invoke desktop subprocess dialogs from a mobile application.
-    #[cfg(target_os = "macos")]
-    crate::desktop_provider::install(&mut rt, false)?;
-    rt.assets
-        .decoders
-        .register("g00", Arc::new(crysirror_siglus::SiglusImageDecoder))?;
     // Mobile sessions share one worker thread for VM/render/audio; inline
     // asset decode freezes that loop for seconds on scene and menu changes
     // (draining the audio queue into audible underruns). Async asset mode
@@ -1168,7 +1157,7 @@ fn run(options: Options, shared: &Shared) -> Result<()> {
                     let mut mailbox = shared.state.lock().unwrap();
                     mailbox.menus.sync(&mut core.rt().host.engine.ui);
                     let sources = mailbox.host_sources.clone();
-                    let events = std::mem::take(&mut mailbox.host_events);
+                    let _events = std::mem::take(&mut mailbox.host_events);
                     drop(mailbox);
                     if let Some(mut sources) = sources {
                         sources.keyboard_pointer.pointer_x = x;
@@ -1177,39 +1166,6 @@ fn run(options: Options, shared: &Shared) -> Result<()> {
                         let pointer = &mut sources.keyboard_pointer;
                         pointer.buttons_pressed = (pointer.buttons_pressed & !POINTER_EDGES) | (pressed & POINTER_EDGES);
                         pointer.buttons_down = (pointer.buttons_down & !MOUSE_BUTTONS) | (down & MOUSE_BUTTONS);
-                        if let Core::Scripted(app) = &mut core {
-                            use crysirror_engine::input_api::{GamepadEvent, GamepadFamily};
-                            let state = app.context().state()?;
-                            let actions = &mut state.actions;
-                            let before = actions.controller_samples();
-                            for old in &before {
-                                if !sources.controllers.iter().any(|p| p.id == old.id) {
-                                    actions.inject_gamepad(GamepadEvent::Disconnected { id: old.id })?;
-                                }
-                            }
-                            for pad in &sources.controllers {
-                                if !before.iter().any(|p| p.id == pad.id) {
-                                    let family = events
-                                        .iter()
-                                        .find_map(|e| match e {
-                                            GamepadEvent::Connected { id, family } if *id == pad.id => Some(*family),
-                                            _ => None,
-                                        })
-                                        .unwrap_or(GamepadFamily::Generic);
-                                    actions.inject_gamepad(GamepadEvent::Connected { id: pad.id, family })?;
-                                }
-                            }
-                            for event in events {
-                                match event {
-                                    GamepadEvent::Button { id, .. } | GamepadEvent::Axis { id, .. }
-                                        if sources.controllers.iter().any(|p| p.id == id) =>
-                                    {
-                                        actions.inject_gamepad(event)?;
-                                    }
-                                    _ => {}
-                                }
-                            }
-                        }
                         core.rt().host.publish_input_sources(sources)?;
                     }
                 }
@@ -1324,8 +1280,6 @@ fn run(options: Options, shared: &Shared) -> Result<()> {
             };
             let render_stage = Instant::now();
             let view = frame.texture.create_view(&Default::default());
-            renderer.set_scene3d(s.simple.as_ref())?;
-            renderer.set_pbr_scene(s.pbr.clone())?;
             renderer.set_engine_frame(s.layers.clone())?;
             renderer.set_transition(s.transition.clone())?;
             rt.assets
@@ -1456,7 +1410,7 @@ mod lifecycle_tests {
     #[test]
     fn native_modal_discards_queued_edges_without_pausing_session() {
         use crysirror_core::service::{InputFrame, InputSourcesFrame, buttons};
-        use crysirror_engine::input_api::{GamepadEvent, GamepadFamily};
+        use crysirror_input_settings::input_api::{GamepadEvent, GamepadFamily};
         let session = loading(&Arc::new(AtomicUsize::new(0)));
         session.shared.state.lock().unwrap().status.attached = true;
         let frame = InputFrame { buttons_down: buttons::ENTER, buttons_pressed: buttons::ENTER, ..Default::default() };
@@ -1902,5 +1856,30 @@ mod audio_clock_tests {
         }
         // 3 x 0.4 ms = 1.2 ms: exactly one whole millisecond is due.
         assert_eq!(total, 1);
+    }
+
+    #[test]
+    fn host_start_options_accept_pc_system_data_and_all_tyn_fields() {
+        let opts: super::Options = serde_json::from_str(
+            r#"{
+                "game": "/storage/emulated/0/Games/Demo",
+                "state_dir": "/data/user/0/com.tyranor.next.qlie/files/state",
+                "save_dir": "/storage/emulated/0/Games/Demo/SaveData",
+                "font": "/data/user/0/com.tyranor.next.qlie/files/font/custom.ttf",
+                "muted": true,
+                "unlock_gallery_logs": true,
+                "pc_system_data": "/data/user/0/com.tyranor.next.qlie/files/overlay/SystemData.dat"
+            }"#,
+        )
+        .unwrap();
+        assert!(opts.muted);
+        assert!(opts.unlock_gallery_logs);
+        assert!(!opts.overlay_pc_system_data);
+        assert_eq!(
+            opts.pc_system_data.as_deref(),
+            Some(std::path::Path::new(
+                "/data/user/0/com.tyranor.next.qlie/files/overlay/SystemData.dat"
+            ))
+        );
     }
 }

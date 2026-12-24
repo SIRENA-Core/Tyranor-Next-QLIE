@@ -212,15 +212,41 @@ mod opaque_tests {
         assert_eq!(mode.pixel(dst, [14, 235, 79, 255], 255), [14, 235, 79, 255]);
     }
     #[test]
-    fn native_mask_blends_match_checked_bitmap_kernels_at_endpoints_and_partial_masks() {
-        use crate::bitmap::{BitmapRect,BlitOptions,PixelMath,blit_rgba8};
-        for mask in [0,1,64,127,128,254,255] {
-            for (mode,pixel) in std::iter::once((B::MaskSeparate256,PixelMath::MaskSeparate256))
-                .chain([0,1,64,128,253,255].map(|weight|(B::MaskPiecewise256{weight},PixelMath::MaskPiecewise256{weight:u16::from(weight)}))) {
-                let source=[201,127,3,mask];let destination=[97,111,255,73];
-                let mut expected=destination;
-                blit_rgba8(&mut expected,[1,1],&source,[1,1],BlitOptions{source_rect:BitmapRect::new(0,0,1,1),destination:[0,0],opacity:255,mode:pixel,color_key:None}).unwrap();
-                assert_eq!(mode.pixel(destination,source,255),expected,"mask={mask} mode={mode:?}");
+    fn native_mask_blends_match_expected_endpoints_and_partial_masks() {
+        let destination = [97, 111, 255, 73];
+        for mask in [0u8, 1, 64, 127, 128, 254, 255] {
+            let source = [201, 127, 3, mask];
+            let sep = B::MaskSeparate256.pixel(destination, source, 255);
+            assert_eq!(sep[3], destination[3]);
+            if mask == 0 {
+                assert_eq!(sep, destination);
+            } else if mask == 255 {
+                assert_eq!(sep, [source[0], source[1], source[2], destination[3]]);
+            } else {
+                let expected = [0, 1, 2].map(|c| {
+                    (((u32::from(source[c]) * u32::from(mask)) >> 8)
+                        + ((u32::from(destination[c]) * (256 - u32::from(mask))) >> 8))
+                        as u8
+                });
+                assert_eq!(&sep[..3], &expected);
+            }
+            for weight in [0u8, 1, 64, 128, 253, 255] {
+                let pw = B::MaskPiecewise256 { weight }.pixel(destination, source, 255);
+                assert_eq!(pw[3], destination[3]);
+                if mask == 0 || weight == 0 {
+                    assert_eq!(pw, destination);
+                } else {
+                    let (a, b) = if mask == 255 {
+                        (u32::from(weight), 256 - u32::from(weight))
+                    } else {
+                        let a = (u32::from(mask) * u32::from(weight)) >> 8;
+                        (a, 255 - a)
+                    };
+                    let expected = [0, 1, 2].map(|c| {
+                        ((u32::from(source[c]) * a + u32::from(destination[c]) * b) >> 8) as u8
+                    });
+                    assert_eq!(&pw[..3], &expected);
+                }
             }
         }
     }

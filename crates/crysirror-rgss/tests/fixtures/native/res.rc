@@ -1,6 +1,0 @@
-// SPDX-License-Identifier: MPL-2.0
-// Resource-only DLL for LoadLibraryEx data-file and image-resource mappings.
-STRINGTABLE
-BEGIN
-  9 "resource only"
-END

@@ -20,12 +20,9 @@ mod resident;
 mod channel_exchange;
 pub mod decoder;
 pub mod pcm_levels;
-pub mod fsb5;
-pub mod xvag;
 pub mod onset;
 pub mod wave_box;
 mod wave_ogg;
-mod mv2;
 pub mod legacy_envelopes;
 mod encoded_resource;
 pub mod opus;
@@ -33,17 +30,12 @@ pub mod movie_audio;
 pub mod synth;
 mod pcm_ring;
 pub mod capture;
-pub mod spatial3d;
 pub mod doppler;
-pub mod motion;
 pub mod legacy_pcm;
 pub mod mixer;
 mod envelope;
 mod gain_envelope;
 mod mix_groups;
-pub mod native;
-pub mod circus;
-mod nwa;
 pub mod pcm;
 pub mod reverb;
 pub mod resources;
@@ -54,7 +46,6 @@ pub mod carriers;
 pub mod phase_vocoder;
 pub mod multitrack;
 pub mod voice_compression;
-mod reallive_voice;
 pub mod render_job;
 pub mod scene;
 pub mod sequence;
@@ -63,8 +54,6 @@ pub mod release;
 pub mod pcm_output;
 #[cfg(feature = "cpal-output")]
 mod cpal_output;
-#[cfg(feature = "rodio-output")]
-pub mod rodio_device;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AudioBus {
@@ -365,5 +354,3 @@ pub mod seek_receipt;
 mod channel_seek;
 
 pub mod channel_replacement;
-
-pub mod spectrum_graph;

@@ -434,43 +434,6 @@ impl ChannelAudio {
             .is_some_and(|handle| self.mixer.source_is_playing(client, *handle))
     }
 
-    /// Publish a shared echo resource on a scoped channel, with native completion
-    /// still defined by source EOF rather than the retained echo tail.
-    pub fn set_reflections(
-        &mut self,
-        client: u32,
-        channel: u32,
-        effect: Option<crysirror_acoustics::reflection_dsp::EarlyReflections>,
-    ) -> Result<()> {
-        let handle = *self
-            .voices
-            .get(&(client, channel))
-            .context("audio channel not found")?;
-        self.mixer.set_reflections(client, handle, effect)?;
-        Ok(())
-    }
-    pub fn reflection_plan_ready(&self, client: u32, channel: u32) -> Result<bool> {
-        let h = *self
-            .voices
-            .get(&(client, channel))
-            .context("audio channel not found")?;
-        self.mixer.reflection_plan_ready(client, h)
-    }
-    /// Publish a worker-prepared moving-path plan while keeping channel history.
-    pub fn publish_reflection_plan(
-        &mut self,
-        client: u32,
-        channel: u32,
-        plan: crysirror_acoustics::reflection_dsp::ReflectionPlan,
-        crossfade_ms: u32,
-    ) -> Result<Option<crysirror_acoustics::reflection_dsp::ReflectionPlan>> {
-        let h = *self
-            .voices
-            .get(&(client, channel))
-            .context("audio channel not found")?;
-        self.mixer
-            .publish_reflection_plan(client, h, plan, crossfade_ms)
-    }
     pub fn set_ducking(&mut self, client: u32, config: Ducking) -> Result<()> {
         self.mixer.set_ducking(client, config)?;
         self.clients.insert(client);
@@ -891,11 +854,6 @@ impl ChannelAudio {
         self.mixer.idle()?;
         self.poll_releases()?;
         self.poll_preparations()?;
-        for (&(client, _), &h) in &self.voices {
-            if self.mixer.is_playing(client, h) {
-                self.mixer.retire_reflection_plan(client, h)?;
-            }
-        }
         // An idle synchronous/offline runtime may advance a long simulation
         // interval without producing PCM. Preserve that contract; active audio
         // and worker frame admission still enforce their two-second bounds.

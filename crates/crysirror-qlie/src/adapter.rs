@@ -86,6 +86,9 @@ pub struct Config {
     /// In-memory read-only overlay of native desktop `IMOSYSDATA12` from `pcsavedata/SystemData.dat`.
     #[serde(default)]
     pub overlay_pc_system_data: bool,
+    /// Optional explicit host-staged native `IMOSYSDATA12` file path to overlay in memory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pc_system_data_path: Option<std::path::PathBuf>,
 }
 #[derive(Default)]
 struct EmbeddedMedia {
@@ -2027,6 +2030,7 @@ mod dispatch_slot_tests {
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
                 overlay_pc_system_data: false,
+                pc_system_data_path: None,
             },
         )
         .unwrap()

@@ -332,8 +332,40 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const DEMO_PROJECT_JSON: &str = r#"{
+  "schema": 2,
+  "name": "CrySirror Desktop Fusion Fixture",
+  "content_revision": "fixture-2",
+  "canvas": [960, 540],
+  "background": [20, 28, 44, 255],
+  "assets": "assets",
+  "clients": [
+    {
+      "name": "compat-client-a",
+      "adapter": "crysirror-script-v1",
+      "game": "fixture-a",
+      "asset_prefix": "a",
+      "program": [
+        {"op": "sprite", "id": 0, "asset": "panel.png", "rect": [28, 28, 240, 120], "z": 10},
+        {"op": "wait_input"},
+        {"op": "halt"}
+      ]
+    },
+    {
+      "name": "compat-client-b",
+      "adapter": "crysirror-script-v1",
+      "game": "fixture-b",
+      "asset_prefix": "b",
+      "program": [{"op": "halt"}]
+    }
+  ],
+  "scene3d": {
+    "camera": {"eye": [5, 4, 7], "target": [0, 0, 0], "up": [0, 1, 0], "fov_y_degrees": 50, "near": 0.1, "far": 100},
+    "meshes": [{"name": "ground", "geometry": {"kind": "cube"}, "translation": [0, -1.2, 0], "scale": [8, 0.2, 7], "color": [60, 72, 96, 255]}]
+  }
+}"#;
     fn demo() -> Project {
-        serde_json::from_str(include_str!("../../../examples/desktop/project.json")).unwrap()
+        serde_json::from_str(DEMO_PROJECT_JSON).unwrap()
     }
     #[test]
     fn demo_is_valid() {
