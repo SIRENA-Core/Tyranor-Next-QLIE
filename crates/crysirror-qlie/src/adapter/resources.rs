@@ -421,15 +421,18 @@ mod translation_tests {
     #[test]
     fn translation_options_are_independent_and_scoped_to_the_installation() {
         let short = ["rb".to_string()];
-        let localized = load(Some(r#"{"gbk_wrappers":true}"#)).unwrap();
-        assert_eq!(localized.programs["startup.s"].code[0].args[0], "【主角】");
-        assert!(localized.translation.ruby(&short).is_err());
-        let ruby = load(Some(r#"{"relaxed_ruby":true}"#)).unwrap();
-        assert_eq!(ruby.translation.ruby(&short).unwrap(), None);
-        let native = load(None).unwrap();
-        assert!(native.translation.ruby(&short).is_err());
-        let original = &native.programs["startup.s"].code[0].args[0];
-        assert_eq!(original, &ruby.programs["startup.s"].code[0].args[0]);
+        let default_loaded = load(None).unwrap();
+        assert_eq!(default_loaded.programs["startup.s"].code[0].args[0], "【主角】");
+        assert_eq!(default_loaded.translation.ruby(&short).unwrap(), None);
+        let strict_ruby = load(Some(r#"{"relaxed_ruby":false}"#)).unwrap();
+        assert_eq!(strict_ruby.programs["startup.s"].code[0].args[0], "【主角】");
+        assert!(strict_ruby.translation.ruby(&short).is_err());
+        let strict_wrappers = load(Some(r#"{"gbk_wrappers":false}"#)).unwrap();
+        assert_eq!(strict_wrappers.translation.ruby(&short).unwrap(), None);
+        let strict_both = load(Some(r#"{"gbk_wrappers":false,"relaxed_ruby":false}"#)).unwrap();
+        assert!(strict_both.translation.ruby(&short).is_err());
+        let original = &strict_both.programs["startup.s"].code[0].args[0];
+        assert_eq!(original, &strict_wrappers.programs["startup.s"].code[0].args[0]);
         assert_ne!(original, "【主角】");
         for invalid in ["{", r#"{"gbk_wrappers":1}"#, r#"{"unknown":true}"#, &" ".repeat(4097)] {
             assert!(load(Some(invalid)).is_err());

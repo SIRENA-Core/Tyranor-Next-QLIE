@@ -158,9 +158,11 @@ the tool can still read standalone packs. Export uses temporary save storage.
 
 ## Fan translations
 
-For patched games, place an optional UTF-8 file named
-`crysirror-qlie-translation.json` in the game asset root. Enable only the
-conventions used by that patch. Both switches default to false.
+Both fan-translation compatibility switches (`gbk_wrappers` and `relaxed_ruby`)
+default to `true` in `Tyranor-Next-QLIE`, so patched games work without extra
+configuration. To override either switch for a specific installation, place an
+optional UTF-8 file named `crysirror-qlie-translation.json` in the game asset
+root:
 
 ```json
 {
@@ -174,7 +176,8 @@ conventions used by that patch. Both switches default to false.
   cannot establish mixed encoding. Unicode and text catalogs keep their
   existing decoding rules.
 - `relaxed_ruby` skips incomplete `[rb]` tags and uses the first two operands
-  when a patch supplies extras. The default reader requires exactly two.
+  when a patch supplies extras. Setting it to `false` restores the strict
+  two-operand check.
 
 The resource worker asks [crysirror-translation](../crysirror-translation/src/qlie.rs)
 to read the profile through the client's asset mount. The profile is limited

@@ -1229,15 +1229,11 @@ mod tests {
     }
 
     #[test]
-    fn ruby_tolerance_requires_translation_opt_in() {
+    fn ruby_tolerance_defaults_enabled_and_allows_strict_opt_out() {
         let host = MsgHost;
         let fonts = BTreeMap::new();
         let mut msg = Message::new(1, [800, 600]);
-        assert!(markup(&host, &mut msg, "[rb,x]", &fonts, "test").is_err());
-        assert!(markup(&host, &mut msg, "[rb,x,y,z]", &fonts, "test").is_err());
-        let patch = serde_json::from_str(r#"{"relaxed_ruby":true}"#).unwrap();
-        markup_with_patch(
-            patch,
+        markup(
             &host,
             &mut msg,
             "A[rb]B[rb,only_one]C[rb,D,e,ignored]F",
@@ -1247,5 +1243,8 @@ mod tests {
         .unwrap();
         let chars: String = msg.glyphs.iter().map(|g| g.character).collect();
         assert_eq!(chars, "ABCDeF");
+        let strict = serde_json::from_str(r#"{"relaxed_ruby":false}"#).unwrap();
+        assert!(markup_with_patch(strict, &host, &mut msg, "[rb,x]", &fonts, "test").is_err());
+        assert!(markup_with_patch(strict, &host, &mut msg, "[rb,x,y,z]", &fonts, "test").is_err());
     }
 }

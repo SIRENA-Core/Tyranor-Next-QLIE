@@ -11,12 +11,23 @@ use crysirror_core::{
 
 const FILE: &str = "crysirror-qlie-translation.json";
 
-/// Client-local translation options. Original game installations need no file.
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+/// Client-local translation options. Both compatibility switches default to
+/// enabled on Tyranor-Next-QLIE without requiring a profile file; a game
+/// installation may still override either switch via `crysirror-qlie-translation.json`.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Patch {
     gbk_wrappers: bool,
     relaxed_ruby: bool,
+}
+
+impl Default for Patch {
+    fn default() -> Self {
+        Self {
+            gbk_wrappers: true,
+            relaxed_ruby: true,
+        }
+    }
 }
 
 impl Patch {
@@ -335,10 +346,8 @@ mod tests {
 
     #[test]
     fn decode_text_handles_cp932_delimited_gbk_lines() {
-        let patch = Patch {
-            gbk_wrappers: true,
-            ..Default::default()
-        };
+        let patch = Patch::default();
+        assert!(patch.gbk_wrappers && patch.relaxed_ruby);
         let sjis = |s: &str| {
             let (raw, _, err) = encoding_rs::SHIFT_JIS.encode(s);
             assert!(!err, "CP932 fixture failed for {s}");
