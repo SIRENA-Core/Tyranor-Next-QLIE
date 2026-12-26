@@ -25,6 +25,7 @@ pub mod integer_color;
 pub mod layer_ex;
 pub mod luma_lookup;
 pub mod masked_blur;
+pub mod packed_yuv;
 pub mod procedural_instances;
 pub mod progress_curve;
 pub mod rect_resample;

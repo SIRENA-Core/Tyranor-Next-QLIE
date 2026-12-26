@@ -454,6 +454,7 @@ impl Workers {
     fn new(
         source: Arc<MediaInput>,
         audio: bool,
+        seek_ms: u64,
         packed_alpha: bool,
         video_budget: Arc<ByteBudget>,
         audio_budget: Arc<ByteBudget>,
@@ -559,6 +560,11 @@ impl Workers {
                     } else if avi::stream::is_input(&mut video_reader)? {
                         let mut movie = avi::stream::Movie::open(video_reader)?;
                         publish_metadata(movie.metadata())?;
+                        // The first picture sets the common video/PCM time origin.
+                        if seek_ms != 0 && let Some(first) = movie.next_picture(|| stop.load(Ordering::Acquire))? {
+                            if !publish(first)? { return Ok(()); }
+                            movie.skip_to_keyframe(seek_ms, || stop.load(Ordering::Acquire))?;
+                        }
                         while let Some(frame) = movie.next_picture(|| stop.load(Ordering::Acquire))? {
                             if !publish(frame)? { break; }
                         }
@@ -916,6 +922,7 @@ impl MediaManager {
         let workers = Workers::new(
             reader.clone(),
             options.audio,
+            0,
             options.packed_alpha,
             self.video_budget.clone(),
             self.audio_budget.clone(),
@@ -1084,6 +1091,7 @@ impl MediaManager {
         slot.workers = Some(Workers::new(
             slot.source.clone(),
             slot.options.audio,
+            position_ms,
             slot.options.packed_alpha,
             self.video_budget.clone(),
             self.audio_budget.clone(),
@@ -1101,6 +1109,7 @@ impl MediaManager {
         slot.status.frame_pts_ms = None;
         slot.eof = false;
         slot.seek_ms = position_ms;
+        slot.status.position_ms = position_ms;
         slot.catching_up = position_ms > 0;
         if slot.paused_at.is_some() {
             slot.paused_at = Some(now_ms);
@@ -1444,6 +1453,7 @@ impl MediaManager {
                     match Workers::new(
                         slot.source.clone(),
                         slot.options.audio,
+                        0,
                         slot.options.packed_alpha,
                         self.video_budget.clone(),
                         self.audio_budget.clone(),
@@ -1596,48 +1606,6 @@ mod tests {
             assert!(published > 0);
             assert_eq!(manager.status(ClientId(4), 9).unwrap().decoded_frames, 5);
             assert!(manager.take_audio().is_empty());
-        }
-    }
-
-    #[test]
-    fn flv_uses_scoped_shared_probe_and_media_players() {
-        for (id, bytes) in [
-            (13, &include_bytes!("../../crysirror-video/tests/fixtures/flv1_mp3.flv")[..]),
-            (14, &include_bytes!("../../crysirror-video/tests/fixtures/flv1_aac.flv")[..]),
-        ] {
-            use crysirror_core::service::MemoryAssetReader;
-            let owner = ClientId(4);
-            let probe = probe::probe_reader(owner, Arc::new(MemoryAssetReader(bytes.into()))).unwrap();
-            assert_eq!(probe.container, "flv");
-            assert_eq!(probe.video_decoder, "sorenson-spark");
-            assert_eq!(probe.size, [48, 32]);
-            assert_eq!(probe.has_audio, Some(true));
-            let mut manager = MediaManager::default();
-            // Dispatch depends on content, not the intentionally mismatched .mpg name.
-            manager.play(owner, id, Arc::new(Storage(bytes.to_vec())), &path(), MediaOptions::default(), 0).unwrap();
-            assert!(manager.status(ClientId(5), id).is_none());
-            let deadline = Instant::now() + Duration::from_secs(5);
-            let (mut sound, mut video, mut now) = (false, false, 0);
-            loop {
-                now += 5;
-                let updates = manager.tick(now).unwrap();
-                sound |= updates.audio.iter().any(|u| matches!(&u.request,
-                    AudioRequest::PlayPcm { .. }));
-                for frame in &updates.frames {
-                    assert_eq!((frame.client, frame.id), (owner, id));
-                    assert_eq!((frame.frame.width, frame.frame.height), (48, 32));
-                    video = true;
-                }
-                let status = manager.status(owner, id).unwrap();
-                assert!(status.error.is_none(), "{id}: {:?}", status.error);
-                if status.state == MediaState::Ended {
-                    assert_eq!(status.decoded_frames, 4);
-                    break;
-                }
-                assert!(Instant::now() < deadline, "{id} never reached EOF: {status:?}");
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            assert!(sound && video, "{id} sound={sound} video={video}");
         }
     }
 

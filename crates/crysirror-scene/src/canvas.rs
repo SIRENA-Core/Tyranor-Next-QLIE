@@ -32,6 +32,15 @@ pub struct MaterializeRequest {
     pub size: [u32; 2],
     pub layers: Arc<Vec<LayerSpec>>,
 }
+
+fn references_compaction(nodes: &[CanvasNode], target: &Arc<Vec<LayerSpec>>) -> bool {
+    nodes.iter().any(|node| match node {
+        CanvasNode::Group { nodes, .. } => references_compaction(nodes, target),
+        CanvasNode::Draw { layer } => {
+            matches!(&layer.paint, Paint::Snapshot { layers, .. } if Arc::ptr_eq(layers, target))
+        }
+    })
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CanvasSurface {
@@ -1277,6 +1286,19 @@ impl CanvasSystem {
     /// Snapshots of compacted surfaces still waiting for a renderer.
     pub fn materialize_requests(&self) -> Vec<MaterializeRequest> {
         self.materialize.values().cloned().collect()
+    }
+    /// Clear requests superseded by a later write in the same host tick.
+    /// Copies still referring to the same generation keep the request alive.
+    pub fn live_materialize_requests(&mut self) -> Vec<MaterializeRequest> {
+        let clients = &self.clients;
+        self.materialize.retain(|(owner, _), request| {
+            clients.get(owner).is_some_and(|surfaces| {
+                surfaces.values().any(|surface| {
+                    references_compaction(&surface.nodes, &request.layers)
+                })
+            })
+        });
+        self.materialize_requests()
     }
     /// Replace every draw of the frozen `layers` snapshot (in any surface of
     /// the client, including copies of it) with the published `asset` image

@@ -43,18 +43,18 @@ fn prefetch_input(assets: &mut Assets, primitives: &[Primitive]) -> Result<()> {
     Ok(())
 }
 
-pub(super) struct Compositor {
-    renderer: Box<Renderer>,
+pub(super) struct CompositePipeline {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
+}
+
+pub(super) struct Compositor {
+    renderer: Box<Renderer>,
     filter: Option<filter::Filter>,
     snapshots: BTreeMap<(String, u64, [u32; 2]), Snapshot>,
 }
-impl Compositor {
-    fn new(parent: &Renderer) -> Self {
-        let gpu = &parent.gpu;
-        let format = parent.format;
-        let d = &gpu.device;
+impl CompositePipeline {
+    pub(super) fn new(d: &wgpu::Device, cache: Option<&wgpu::PipelineCache>, format: wgpu::TextureFormat) -> Self {
         let layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("subtree crossfade"),
             entries: &[
@@ -113,7 +113,7 @@ impl Compositor {
         let pipeline = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("subtree crossfade"),
             layout: Some(&pl),
-            cache: gpu.pipeline_cache.as_ref(),
+            cache,
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("vs_main"),
@@ -131,10 +131,18 @@ impl Compositor {
             multisample: Default::default(),
             multiview_mask: None,
         });
+        Self { layout, pipeline }
+    }
+}
+impl Compositor {
+    fn new(parent: &Renderer) -> Self {
         Self {
-            renderer: Box::new(Renderer::with_draw_pipelines(gpu.clone(), format, parent.draw_pipelines.clone(), false)),
-            layout,
-            pipeline,
+            renderer: Box::new(Renderer::with_draw_pipelines(
+                parent.gpu.clone(),
+                parent.format,
+                parent.draw_pipelines.clone(),
+                false,
+            )),
             filter: None,
             snapshots: BTreeMap::new(),
         }
@@ -412,8 +420,8 @@ impl Renderer {
                 c.renderer.set_engine_frame(child_frame)?;
                 c.renderer.scene_texture_keys.clear();
                 c.renderer.retire_unused_textures(assets)?;
-                let cached: u64 = self.textures.values().map(|t| t.bytes).sum();
-                let child_cached: u64 = c.renderer.textures.values().map(|t| t.bytes).sum();
+                let (cached, child_cached) =
+                    self.trim_isolated_snapshot_caches(&mut c.renderer, work_bytes);
                 ensure!(
                     cached + child_cached + work_bytes <= 256 * 1024 * 1024,
                     "composite and texture caches exceed 256 MiB"
@@ -603,7 +611,7 @@ impl Renderer {
                     .device
                     .create_bind_group(&wgpu::BindGroupDescriptor {
                         label: Some("crossfade inputs"),
-                        layout: &c.layout,
+                        layout: &self.draw_pipelines.composite.layout,
                         entries: &[
                             wgpu::BindGroupEntry {
                                 binding: 0,
@@ -641,16 +649,15 @@ impl Renderer {
                         occlusion_query_set: None,
                         multiview_mask: None,
                     });
-                    pass.set_pipeline(&c.pipeline);
+                    pass.set_pipeline(&self.draw_pipelines.composite.pipeline);
                     pass.set_bind_group(0, &bind, &[]);
                     pass.draw(0..3, 0..1);
                 }
                 self.gpu.queue.submit(Some(encoder.finish()));
+                let (cached, child_cached) =
+                    self.trim_isolated_snapshot_caches(&mut c.renderer, work_bytes);
                 ensure!(
-                    self.textures.values().map(|t| t.bytes).sum::<u64>()
-                        + c.renderer.textures.values().map(|t| t.bytes).sum::<u64>()
-                        + work_bytes
-                        <= 256 * 1024 * 1024,
+                    cached + child_cached + work_bytes <= 256 * 1024 * 1024,
                     "composite and texture caches exceed 256 MiB"
                 );
                 let bind = self
@@ -918,16 +925,22 @@ impl Renderer {
             .take()
             .unwrap_or_else(|| Compositor::new(self));
         let result = (|| {
+            let mut alpha_uniform = None;
             for (owner, size, layers) in snapshots {
+                let key = Self::snapshot_key(assets, owner, size, &layers)?;
+                if self.textures.contains_key(&key) {
+                    continue;
+                }
+                if let Some(texture) = self.recent_snapshots.take(&key) {
+                    let _reuse = crysirror_tasks::profile::span_current("renderer.snapshot.reuse_small");
+                    self.textures.insert(key, texture);
+                    continue;
+                }
                 let paint = Paint::Snapshot {
                     size,
                     layers: layers.clone(),
                 };
                 paint.validate()?;
-                let key = Self::snapshot_key(assets, owner, size, &layers)?;
-                if self.textures.contains_key(&key) {
-                    continue;
-                }
                 ensure!(
                     size.iter()
                         .all(|n| *n > 0 && *n <= self.gpu.device.limits().max_texture_dimension_2d),
@@ -944,8 +957,8 @@ impl Renderer {
                 c.renderer.set_engine_frame(isolated.frame(size)?)?;
                 c.renderer.scene_texture_keys.clear();
                 c.renderer.retire_unused_textures(assets)?;
-                let resident_bytes = self.textures.values().map(|t| t.bytes).sum::<u64>();
-                let isolated_bytes = c.renderer.textures.values().map(|t| t.bytes).sum::<u64>();
+                let (resident_bytes, isolated_bytes) =
+                    self.trim_isolated_snapshot_caches(&mut c.renderer, work_bytes);
                 self.trim_snapshot_work_for_budget(
                     size,
                     (256u64 * 1024 * 1024)
@@ -979,8 +992,8 @@ impl Renderer {
                     size,
                     [0; 4],
                 )?;
-                let resident_bytes = self.textures.values().map(|t| t.bytes).sum::<u64>();
-                let isolated_bytes = c.renderer.textures.values().map(|t| t.bytes).sum::<u64>();
+                let (resident_bytes, isolated_bytes) =
+                    self.trim_isolated_snapshot_caches(&mut c.renderer, work_bytes);
                 self.trim_snapshot_work_for_budget(
                     size,
                     (256u64 * 1024 * 1024)
@@ -1009,14 +1022,15 @@ impl Renderer {
                     view_formats: &[],
                 });
                 let view = output.create_view(&Default::default());
-                let uniform =
+                let uniform = alpha_uniform.get_or_insert_with(|| {
                     self.gpu
                         .device
                         .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                             label: Some("snapshot alpha conversion"),
                             contents: bytemuck::cast_slice(&[0.0f32; 8]),
                             usage: wgpu::BufferUsages::UNIFORM,
-                        });
+                        })
+                });
                 // Reuse the tested isolated compositor's alpha conversion with
                 // identical endpoints. There is no animation or screen capture.
                 // Binding 2 is the layout's uniform slot (not a texture): the
@@ -1026,7 +1040,7 @@ impl Renderer {
                     .device
                     .create_bind_group(&wgpu::BindGroupDescriptor {
                         label: Some("snapshot isolated input"),
-                        layout: &c.layout,
+                        layout: &self.draw_pipelines.composite.layout,
                         entries: &[
                             wgpu::BindGroupEntry {
                                 binding: 0,
@@ -1065,7 +1079,7 @@ impl Renderer {
                         occlusion_query_set: None,
                         multiview_mask: None,
                     });
-                    pass.set_pipeline(&c.pipeline);
+                    pass.set_pipeline(&self.draw_pipelines.composite.pipeline);
                     pass.set_bind_group(0, &bind, &[]);
                     pass.draw(0..3, 0..1);
                 }
@@ -1245,18 +1259,14 @@ impl Renderer {
             .map(Some)
     }
 
-    /// Prepare an immutable texture using the normal engine compositor. The
-    /// returned capability reads/de-pads GPU pixels lazily on the calling
-    /// worker; preparing it never waits for mapping or copies pixel bytes.
-    /// None means image dependencies are still loading.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn snapshot_readback(
+    fn prepare_snapshot_texture(
         &mut self,
         assets: &mut Assets,
         owner: u32,
         size: [u32; 2],
         layers: &std::sync::Arc<Vec<crysirror_scene::layer::LayerSpec>>,
-    ) -> Result<Option<std::sync::Arc<dyn crysirror_core::service::AssetReader>>> {
+    ) -> Result<String> {
         let key = Self::snapshot_key(assets, owner, size, layers)?;
         self.snapshot_readbacks.retain(|cached|cached!=&key);
         self.snapshot_readbacks.push_back(key.clone());
@@ -1299,6 +1309,22 @@ impl Renderer {
             self.capture_texture_keys = saved_keys;
             result?;
         }
+        Ok(key)
+    }
+
+    /// Prepare an immutable texture using the normal engine compositor. The
+    /// returned capability reads/de-pads GPU pixels lazily on the calling
+    /// worker; preparing it never waits for mapping or copies pixel bytes.
+    /// None means image dependencies are still loading.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn snapshot_readback(
+        &mut self,
+        assets: &mut Assets,
+        owner: u32,
+        size: [u32; 2],
+        layers: &std::sync::Arc<Vec<crysirror_scene::layer::LayerSpec>>,
+    ) -> Result<Option<std::sync::Arc<dyn crysirror_core::service::AssetReader>>> {
+        let key = self.prepare_snapshot_texture(assets, owner, size, layers)?;
         let reader = self.textures.get(&key).map(|texture| {
             std::sync::Arc::new(SnapshotReadback {
                 gpu: self.gpu.clone(), texture: texture.texture.clone(), size,
@@ -1321,6 +1347,21 @@ impl Renderer {
     }
     /// Synchronous compaction helper. Explicit ImageJobs use snapshot_readback
     /// and put its read fence on an engine worker instead.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn materialize_snapshot(
+        &mut self, assets: &mut Assets, owner: u32, size: [u32;2],
+        layers: &std::sync::Arc<Vec<crysirror_scene::layer::LayerSpec>>,
+    ) -> Result<Option<image::RgbaImage>> {
+        let key = {
+            let _span = crysirror_tasks::profile::span_current("canvas.compaction.prepare");
+            self.prepare_snapshot_texture(assets, owner, size, layers)?
+        };
+        self.textures.get(&key).map(|texture| {
+            let _span = crysirror_tasks::profile::span_current("canvas.compaction.readback");
+            self.read_texture(&texture.texture, size[0], size[1])
+        }).transpose()
+    }
+    #[cfg(target_arch = "wasm32")]
     pub fn materialize_snapshot(
         &mut self, assets: &mut Assets, owner: u32, size: [u32;2],
         layers: &std::sync::Arc<Vec<crysirror_scene::layer::LayerSpec>>,

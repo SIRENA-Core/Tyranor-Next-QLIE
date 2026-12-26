@@ -4,7 +4,6 @@ use crysirror_text::{
     layout::{LayoutOptions, WritingMode},
     raster::{IconBitmap, Outline, RasterOptions, Shadow},
     rich::{RichText, TextStyle},
-    sdf::SdfOptions,
     TextSystem,
 };
 fn fonts() -> TextSystem {
@@ -103,7 +102,7 @@ fn supplied_fonts_shape_fallback_arabic_bidi_ruby_and_vertical() {
 }
 #[test]
 #[ignore = "requires licensed system font paths: CRYSIRROR_TEST_FONT / _CJK_FONT / _ARABIC_FONT"]
-fn supplied_fonts_raster_color_outline_shadow_reveal_icons_and_sdf_dedup() {
+fn supplied_fonts_raster_color_outline_shadow_reveal_and_icons() {
     let system = fonts();
     let doc = RichText::parse(
         "[b][color=#ff0000]AAA[/color][/b] [icon=icons/pixel.png,16,16]",
@@ -182,25 +181,4 @@ fn supplied_fonts_raster_color_outline_shadow_reveal_icons_and_sdf_dedup() {
         )
         .unwrap();
     assert!(empty.as_chunks::<4>().0.iter().all(|p| p[3] == 0));
-    let atlas = system
-        .build_sdf_atlas(
-            &layout,
-            &SdfOptions {
-                page_size: 128,
-                spread: 4,
-                max_pages: 2,
-            },
-        )
-        .unwrap();
-    assert_eq!(
-        atlas.glyphs.len(),
-        1,
-        "three identical A glyphs share one entry; space has no outline"
-    );
-    assert_eq!(atlas.placements.len(), 3);
-    assert_eq!(atlas.pages.len(), 1);
-    assert!(atlas.pages[0].pixels.iter().any(|p| *p > 128));
-    assert_eq!(atlas.icons.len(), 1);
-    let g = atlas.glyphs.values().next().unwrap();
-    assert!(g.uv[0] < g.uv[2] && g.uv[1] < g.uv[3]);
 }

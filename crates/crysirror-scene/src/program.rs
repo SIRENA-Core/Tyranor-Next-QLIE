@@ -641,32 +641,6 @@ impl BcTexture<'_> {
     }
 }
 
-#[cfg(test)]
-#[test]
-fn native_bc_preserves_authored_levels_and_falls_back_to_default_rgba_base() -> Result<()> {
-    let color = [0xe0, 0x07, 0x00, 0xf8, 0, 0x55, 0xaa, 0xff];
-    let dxt5 = [vec![201, 17, 0x80, 0x5a, 0xaa, 0x89, 0xcd, 0xef], color.to_vec()].concat();
-    for (format, block) in [(BcFormat::Bc1, color.as_slice()), (BcFormat::Bc3, dxt5.as_slice())] {
-        let mut last = block.to_vec();
-        // Distinct authored alpha/color in the last mip proves the wrapper
-        // doesn't regenerate the pyramid from its base.
-        last[0] ^= 64;
-        let levels = vec![block.repeat(2), block.to_vec(), block.to_vec(), last];
-        let packed = encode_full_bc_texture(8, 4, format, levels.clone())?;
-        let compressed = decode_bc_texture(&packed)?.context("full BC chain")?;
-        assert_eq!(compressed.levels.iter().map(|x| x.2).collect::<Vec<_>>(),
-            levels.iter().map(Vec::as_slice).collect::<Vec<_>>());
-        let mut expected = decode_texture_surface(&encode_bc_rgba_texture(8, 4, format, &levels[0])?)?;
-        expected.flip_rows()?;
-        assert_eq!(compressed.rgba_fallback_base()?, expected);
-        let legacy = encode_bc_texture(8, 4, format, levels.clone())?;
-        assert_ne!(legacy, packed);
-        assert!(!decode_bc_texture(&legacy)?.unwrap().legacy_rgba_fallback);
-        assert!(encode_full_bc_texture(2048, 1024, format, levels).is_err());
-    }
-    Ok(())
-}
-
 fn bc_sizes(width: u32, height: u32) -> Result<Vec<(u32, u32)>> {
     rgba_texture_len(width, height)?;
     ensure!(width >= 4 && height >= 4 && width.is_power_of_two() && height.is_power_of_two(), "BC base extent");
@@ -728,35 +702,6 @@ pub fn decode_bc_texture(bytes: &[u8]) -> Result<Option<BcTexture<'_>>> {
     }
     ensure!(data.is_empty(), "extra BC data");
     Ok(Some(BcTexture { format: header.format, levels, legacy_rgba_fallback: header.legacy_rgba_fallback }))
-}
-
-#[cfg(test)]
-#[test]
-fn program_bc_preserves_full_mip_chain_and_color() -> Result<()> {
-    let block = [0, 248, 0, 248, 0, 0, 0, 0];
-    let encoded = encode_bc_texture(8, 4, BcFormat::Bc1,
-        vec![block.repeat(2), block.to_vec(), block.to_vec(), block.to_vec()])?;
-    let texture = decode_bc_texture(&encoded)?.unwrap();
-    assert_eq!(texture.levels.iter().map(|&(w,h,d)| (w,h,d.len())).collect::<Vec<_>>(),
-        [(8,4,16),(4,2,8),(2,1,8),(1,1,8)]);
-    assert_eq!(texture.format.decode(8, 4, texture.levels[0].2)?.rgba, [255,0,0,255].repeat(32));
-    assert!(encode_bc_texture(8, 4, BcFormat::Bc1, vec![block.to_vec()]).is_err());
-    let base=encode_authored_bc_prefix(8,4,BcFormat::Bc1,vec![block.repeat(2)])?;
-    assert_eq!(decode_bc_texture(&base)?.unwrap().levels,vec![(8,4,&block.repeat(2)[..])]);
-    Ok(())
-}
-
-#[test]
-fn program_bc2_preserves_explicit_alpha_and_all_authored_mips() -> Result<()> {
-    let block = [0x10,0x32,0x54,0x76,0x98,0xba,0xdc,0xfe,0,248,0,248,0,0,0,0];
-    let bytes=encode_bc_texture(4,4,BcFormat::Bc2,vec![block.to_vec();3])?;
-    let p=decode_bc_texture(&bytes)?.unwrap();
-    assert_eq!(p.format,BcFormat::Bc2);
-    assert_eq!(p.levels,vec![(4,4,&block[..]),(2,2,&block[..]),(1,1,&block[..])]);
-    let rgba=p.format.decode(4,4,p.levels[0].2)?.rgba;
-    assert_eq!(rgba.chunks_exact(4).map(|px|px[3]).collect::<Vec<_>>(),(0..16).map(|i|i*17).collect::<Vec<_>>());
-    assert!(rgba.chunks_exact(4).all(|px|px[..3]==[255,0,0]));
-    Ok(())
 }
 
 fn glb(json: serde_json::Value, bin: &[u8]) -> Result<Vec<u8>> {

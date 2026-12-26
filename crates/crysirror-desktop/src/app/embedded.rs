@@ -41,8 +41,6 @@ pub struct Options {
     pub translation: Option<PathBuf>,
     #[serde(default)]
     pub unlock_gallery_logs: bool,
-    #[serde(default)]
-    pub overlay_pc_system_data: bool,
     /// Explicit host-staged native `IMOSYSDATA12` SystemData.dat overlay file.
     #[serde(default)]
     pub pc_system_data: Option<PathBuf>,
@@ -477,10 +475,7 @@ fn prepare(options: &Options, shared: &Shared) -> Result<Core> {
     std::fs::create_dir_all(&options.state_dir)?;
     let state = options.state_dir.canonicalize()?;
     let apply_qlie_toggles = |value: &mut serde_json::Value| {
-        if !(options.unlock_gallery_logs
-            || options.overlay_pc_system_data
-            || options.pc_system_data.is_some())
-        {
+        if !(options.unlock_gallery_logs || options.pc_system_data.is_some()) {
             return;
         }
         if let Some(clients) = value["clients"].as_array_mut() {
@@ -490,12 +485,6 @@ fn prepare(options: &Options, shared: &Shared) -> Result<Core> {
                         if options.unlock_gallery_logs {
                             config.insert(
                                 "unlock_gallery_logs".into(),
-                                serde_json::Value::Bool(true),
-                            );
-                        }
-                        if options.overlay_pc_system_data {
-                            config.insert(
-                                "overlay_pc_system_data".into(),
                                 serde_json::Value::Bool(true),
                             );
                         }
@@ -1874,7 +1863,6 @@ mod audio_clock_tests {
         .unwrap();
         assert!(opts.muted);
         assert!(opts.unlock_gallery_logs);
-        assert!(!opts.overlay_pc_system_data);
         assert_eq!(
             opts.pc_system_data.as_deref(),
             Some(std::path::Path::new(

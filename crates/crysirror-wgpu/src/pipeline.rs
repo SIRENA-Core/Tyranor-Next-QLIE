@@ -73,15 +73,26 @@ impl Validation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Arc, Mutex};
+    struct Gate(Arc<Mutex<Option<Option<wgpu::Error>>>>);
+    impl Future for Gate {
+        type Output = Option<wgpu::Error>;
+        fn poll(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Self::Output> {
+            match self.0.lock().unwrap().take() {
+                Some(result) => Poll::Ready(result),
+                None => Poll::Pending,
+            }
+        }
+    }
     #[test]
     fn pending_validation_is_polled_and_an_error_remains_failed() {
-        let (tx, rx) = futures::channel::oneshot::channel();
+        let slot = Arc::new(Mutex::new(None));
         let mut validation = Validation {
-            pending: Some(Box::pin(async move { rx.await.unwrap() })),
+            pending: Some(Box::pin(Gate(Arc::clone(&slot)))),
             failed: None,
         };
         assert!(!validation.ready().unwrap());
-        tx.send(None).unwrap();
+        *slot.lock().unwrap() = Some(None);
         assert!(validation.ready().unwrap());
         assert!(validation.ready().unwrap());
         validation.failed = Some("invalid shader".into());

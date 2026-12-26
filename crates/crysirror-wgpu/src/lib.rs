@@ -219,7 +219,10 @@ impl Gpu {
             })
             .await
             .context("no suitable GPU adapter")?;
-        let limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
+        let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
+        // Direct3D programs may declare constant buffers of 64 KiB.
+        let uniform = adapter.limits().max_uniform_buffer_binding_size.min(64 << 10);
+        limits.max_uniform_buffer_binding_size = limits.max_uniform_buffer_binding_size.max(uniform);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("CrySirror"),
@@ -238,13 +241,6 @@ impl Gpu {
         // requested, so an sRGB/linear pair silently collapses into one format
         // and the StoredByte fast paths must stay off.
         let distinct_srgb_views = distinct_srgb_view_formats(adapter.get_info().backend);
-        if !distinct_srgb_views {
-            eprintln!(
-                "backend {:?} reuses one format per texture: keeping sRGB-encoded \
-                 byte paths off the view-format split",
-                adapter.get_info().backend
-            );
-        }
         if !distinct_srgb_views {
             eprintln!(
                 "backend {:?} reuses one format per texture: keeping sRGB-encoded \
@@ -426,6 +422,8 @@ fn filter_sampling(record:&mut FilterGpu,sampling:crysirror_scene::layer::ImageS
 /// format. Isolated subtree renderers share these objects with their parent.
 /// Render targets, uniforms, texture caches and temporal state stay per renderer.
 struct DrawPipelines {
+    composite: composite::CompositePipeline,
+    transition: Arc<transition::TransitionPipelines>,
     camera_layout: wgpu::BindGroupLayout,
     quad_shader: wgpu::ShaderModule,
     quad_pipelines: Vec<wgpu::RenderPipeline>,
@@ -480,6 +478,7 @@ pub struct Renderer {
     texture_budget: u64,
     samplers: std::collections::HashMap<(bool, u8, u8), wgpu::Sampler>,
     textures: BTreeMap<String, Texture>,
+    recent_snapshots: texture_cache::RecentSnapshots,
     next_texture_id: u64,
     texture_use_seq: u64,
     texture_last_used: std::collections::HashMap<String, u64>,
@@ -1017,6 +1016,14 @@ impl DrawPipelines {
             multiview_mask: None,
         });
         Self {
+            composite: composite::CompositePipeline::new(d, gpu.pipeline_cache.as_ref(), format),
+            transition: Arc::new(transition::TransitionPipelines::new(
+                d,
+                gpu.pipeline_cache.as_ref(),
+                &gpu.queue,
+                format,
+                gpu.distinct_srgb_views,
+            )),
             camera_layout, texture_layout, filter_layout, coverage_layout,
             quad_shader: quad_shader.clone(), quad_pipelines, filtered_pipelines, rgba_add_pipeline, rgba_subtract_pipeline,
             mesh_pipeline, replace_pipeline, stored_pipeline, stored_hw_pipelines, coverage_white,
@@ -1061,6 +1068,7 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let transitions = transition::Transitions::new(draw_pipelines.transition.clone(), encode);
         Self {
             movie_capture: false,
             movie_warmed: false,
@@ -1087,6 +1095,7 @@ draw_pipelines,
             texture_budget: DEFAULT_TEXTURE_BUDGET,
             samplers: std::collections::HashMap::new(),
             textures: BTreeMap::new(),
+            recent_snapshots: Default::default(),
             next_texture_id: 1,
             texture_use_seq: 0,
             texture_last_used: std::collections::HashMap::new(),
@@ -1109,14 +1118,7 @@ draw_pipelines,
             depth: None,
             layer_depth: None,
             path: RenderingPath::Raster,
-            transitions: transition::Transitions::new(
-                &gpu.device,
-                gpu.pipeline_cache.as_ref(),
-                &gpu.queue,
-                format,
-                encode,
-                gpu.distinct_srgb_views,
-            ),
+            transitions,
             transition: None,
             gpu,
         }
@@ -1514,7 +1516,7 @@ draw_pipelines,
         let bytes = u64::from(width) * u64::from(height) * 4;
         ensure!(bytes == rgba.len() as u64, "invalid RGBA length");
         self.evict_unpinned_textures((256 * 1024 * 1024u64).saturating_sub(bytes));
-        let held: u64 = self.textures.values().map(|t| t.bytes).sum();
+        let held = self.trim_recent_snapshots_for(bytes);
         ensure!(
             held + bytes <= self.texture_budget,
             "GPU texture cache exceeds the budget: `{key}` adds {bytes} bytes ({}x{}) over {held} held of {} and {} textures",
@@ -1624,7 +1626,7 @@ draw_pipelines,
     fn render_texture(&mut self, key: String, size: [u32; 2]) -> Result<()> {
         let bytes = u64::from(size[0]) * u64::from(size[1]) * 4;
         self.evict_unpinned_textures((256 * 1024 * 1024u64).saturating_sub(bytes));
-        let held: u64 = self.textures.values().map(|t| t.bytes).sum();
+        let held = self.trim_recent_snapshots_for(bytes);
         ensure!(
             held + bytes <= 256 * 1024 * 1024,
             "GPU texture cache exceeds 256 MiB: render target `{key}` adds {bytes} bytes ({}x{}) over {held} held and {} textures",
@@ -1898,8 +1900,11 @@ draw_pipelines,
         for key in &used {
             self.texture_last_used.insert(key.clone(), seq);
         }
-        self.textures
-            .retain(|key, _| used.contains(key.as_str()) || Self::is_cacheable_static_texture(key));
+        for (key, texture) in self.textures.extract_if(.., |key, _| {
+            !used.contains(key.as_str()) && !Self::is_cacheable_static_texture(key)
+        }) {
+            self.recent_snapshots.park(key, texture);
+        }
         self.pinned_textures = used.clone();
         self.evict_unpinned_textures(192 * 1024 * 1024);
         self.glyph_cells.retain(|key, _| used.contains(key));

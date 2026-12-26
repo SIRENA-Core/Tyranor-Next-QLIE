@@ -416,6 +416,14 @@ impl QlieVm {
             .map(|(i, s)| {
                 if is_native_label_arg(&kind, ins.op.as_str(), i) {
                     m.eval_label(s).map(Value::Text)
+                } else if kind == "misc"
+                    && ins.op == "fsha"
+                    && i == 0
+                    && s.trim().eq_ignore_ascii_case("self")
+                {
+                    // Native 6F04DC compares the raw argument against "self"
+                    // before expression evaluation so bare `self` denotes ParamStr(0).
+                    Ok(Value::Text("self".into()))
                 } else {
                     m.eval(s)
                 }
@@ -3638,7 +3646,6 @@ pub(super) mod cfg_query_tests {
             executable: None,
             loose_overrides: Vec::new(),
             unlock_gallery_logs: false,
-            overlay_pc_system_data: false,
             pc_system_data_path: None,
         };
         let mut vm = QlieVm::new(ClientId(1), config).unwrap();
@@ -4030,7 +4037,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4126,7 +4132,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4225,7 +4230,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: true,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4330,7 +4334,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4437,7 +4440,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4580,7 +4582,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4674,7 +4675,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -4918,7 +4918,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -5040,7 +5039,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -5240,7 +5238,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -5356,7 +5353,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -5512,7 +5508,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -5771,7 +5766,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -6110,7 +6104,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -6210,7 +6203,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -6337,7 +6329,6 @@ mod mix_group_tests {
                 executable: None,
                 loose_overrides: Vec::new(),
                 unlock_gallery_logs: false,
-                overlay_pc_system_data: false,
                 pc_system_data_path: None,
             },
         )
@@ -6445,7 +6436,6 @@ mod optional_argument_tests {
             executable: None,
             loose_overrides: Vec::new(),
             unlock_gallery_logs: false,
-            overlay_pc_system_data: false,
             pc_system_data_path: None,
         };
         let mut vm = QlieVm::new(ClientId(1), config).unwrap();
@@ -6503,7 +6493,6 @@ mod optional_argument_tests {
             executable: None,
             loose_overrides: Vec::new(),
             unlock_gallery_logs: false,
-            overlay_pc_system_data: false,
             pc_system_data_path: None,
         };
         let mut vm = QlieVm::new(ClientId(1), config).unwrap();
@@ -6551,7 +6540,6 @@ mod optional_argument_tests {
             executable: None,
             loose_overrides: Vec::new(),
             unlock_gallery_logs: false,
-            overlay_pc_system_data: false,
             pc_system_data_path: None,
         };
         let mut vm = QlieVm::new(ClientId(1), config).unwrap();
@@ -6670,7 +6658,6 @@ mod optional_argument_tests {
             executable: None,
             loose_overrides: Vec::new(),
             unlock_gallery_logs: false,
-            overlay_pc_system_data: false,
             pc_system_data_path: None,
         };
         let mut vm = QlieVm::new(ClientId(1), config).unwrap();
